@@ -1,0 +1,6 @@
+{
+  "name": "FOCUS Rewards",
+  "description": "FOCUS Rewards is an international B2B platform for workplace focus, employee engagement analytics, and corporate rewards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

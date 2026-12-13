@@ -1,0 +1,879 @@
+# FOCUS REWARDS – COMPLETE ENTERPRISE SAAS PLATFORM
+# MASTER ARCHITECTURE: ROOT PLATFORM OWNER, MULTI-TENANT ORGANIZATIONS, HIERARCHICAL ACCESS CONTROL, INVITATION CODES, SUBSCRIPTIONS, FINANCIAL MANAGEMENT AND DATA PRIVACY
+
+## MAIN OBJECTIVE
+
+Transform the existing FOCUS Rewards application into a secure, scalable, professional, enterprise-grade multi-tenant SaaS platform.
+
+This is a critical architectural and security upgrade.
+
+The platform must operate with a strict separation between the platform owner and customer organizations.
+
+The original platform owner owns and manages the FOCUS Rewards platform itself.
+
+Each customer organization operates independently and manages its own employees, managers, rewards, analytics, and internal business operations.
+
+The Platform Owner manages the commercial and technical platform infrastructure but must NOT routinely access the internal operational information of customer organizations.
+
+The system must distinguish between four levels:
+
+1. ROOT PLATFORM OWNER
+2. BUSINESS OWNER
+3. BUSINESS MANAGER
+4. EMPLOYEE
+
+Implement these permissions throughout the frontend, backend, database, authentication system, API endpoints, and security infrastructure.
+
+IMPORTANT: Do not merely create different visual dashboards. Implement genuine server-side authorization and database-level tenant isolation.
+
+---
+
+# PART 1 – ROOT PLATFORM OWNER: ORIGINAL PLATFORM OWNER IDENTITY
+
+## 1.1 Official Platform Owner Account
+
+Establish the original and highest-authority platform owner account.
+
+Official email:
+
+noamiosefi@gmail.com
+
+Official role:
+
+ROOT PLATFORM OWNER
+
+This email identifies the original platform owner, subject to secure ownership verification and authentication.
+
+The original Platform Owner account must be established through a secure server-side bootstrap process.
+
+Never automatically grant ROOT PLATFORM OWNER permissions simply because someone enters this email during registration.
+
+Use verified authentication and secure server-side account provisioning.
+
+The original Platform Owner must be protected against unauthorized deletion, replacement, or downgrade.
+
+Never hardcode passwords or private access codes into frontend code, public source files, or client-side JavaScript.
+
+Configure the owner's password securely through the authentication system or protected server-side secrets.
+
+## 1.2 Exclusive Platform Authority
+
+The original ROOT PLATFORM OWNER is responsible for:
+
+- Managing the FOCUS Rewards SaaS platform.
+- Creating customer organizations.
+- Issuing Business Owner invitation codes.
+- Managing all customer subscriptions.
+- Monitoring payments.
+- Managing subscription plans and pricing.
+- Viewing global platform revenue.
+- Managing platform-level settings.
+- Monitoring platform infrastructure and system health.
+- Managing platform security and audit logs.
+
+No Business Owner, Business Manager, or Employee may access or modify these capabilities.
+
+---
+
+# PART 2 – SEPARATE ROOT PLATFORM OWNER DASHBOARD
+
+Create a completely separate and private Platform Owner Dashboard.
+
+It must have its own navigation, protected routes, backend permissions, and dedicated management interfaces.
+
+This dashboard must not be accessible to any customer organization.
+
+The dashboard must include:
+
+## 2.1 Global Overview
+
+Display:
+
+- Total registered organizations.
+- Active organizations.
+- Suspended organizations.
+- Total Business Owner accounts.
+- Active subscriptions.
+- Trial subscriptions.
+- Expired subscriptions.
+- Cancelled subscriptions.
+- Total paying organizations.
+- Unpaid organizations.
+- Monthly recurring revenue.
+- Annual recurring revenue.
+- Overall subscription growth.
+- Recent platform-level administrative activity.
+
+## 2.2 Organization Management
+
+Create a dedicated Organizations section.
+
+The Platform Owner must be able to:
+
+- Create new organizations.
+- Edit organization details.
+- Assign Business Owners.
+- Generate unique Business Owner invitation codes.
+- View every registered organization.
+- View organization names.
+- View registration dates.
+- View organization status.
+- View the assigned subscription plan.
+- View subscription start and renewal dates.
+- Suspend organizations.
+- Reactivate organizations.
+- Delete organizations through a protected confirmation process.
+- Search and filter organizations.
+- View commercial information associated with each organization.
+
+The Platform Owner must be able to create as many organizations as permitted by the platform infrastructure and business model.
+
+IMPORTANT: Organization Management is for managing customer accounts and their commercial relationship with the platform, not for managing their internal employees or operations.
+
+## 2.3 Subscription Management
+
+Create a centralized subscription management interface accessible exclusively to the Platform Owner.
+
+Include:
+
+- All subscriptions.
+- Active subscriptions.
+- Trial subscriptions.
+- Suspended subscriptions.
+- Expired subscriptions.
+- Cancelled subscriptions.
+- Subscription plans.
+- Subscription prices.
+- Billing cycles.
+- Renewal dates.
+- Payment statuses.
+- Subscription histories.
+
+The Platform Owner must be able to:
+
+- Create subscription plans.
+- Edit subscription plans.
+- Set monthly and annual prices.
+- Assign plans to organizations.
+- Change subscription plans.
+- Suspend subscriptions.
+- Reactivate subscriptions.
+- Track renewals.
+- Monitor failed payments.
+- Review payment history.
+- Monitor cancellations.
+
+Business Owners may see their own subscription information but cannot modify global subscription settings.
+
+## 2.4 Global Financial Dashboard
+
+Create a dedicated financial dashboard exclusively for the ROOT PLATFORM OWNER.
+
+Include:
+
+- Total platform revenue.
+- Monthly revenue.
+- Annual revenue.
+- Monthly recurring revenue (MRR).
+- Annual recurring revenue (ARR).
+- Revenue per organization.
+- Revenue by subscription plan.
+- Number of paying organizations.
+- Number of unpaid organizations.
+- New subscriptions.
+- Cancelled subscriptions.
+- Outstanding payments.
+- Payment history.
+- Revenue growth charts.
+- Monthly and annual financial reports.
+
+All financial analytics must reflect actual recorded payment data.
+
+Do not display simulated revenue as real revenue.
+
+Integrate actual payment provider data once a payment provider is configured.
+
+The Platform Owner must be the only role with access to global platform financial information.
+
+## 2.5 Business Owner Management
+
+Create a dedicated Business Owner management section.
+
+The Platform Owner can:
+
+- View all Business Owners.
+- Assign Business Owners to organizations.
+- Create Business Owner invitation codes.
+- Suspend and reactivate Business Owner access.
+- View Business Owner account status.
+- View associated organization subscriptions.
+- Revoke invitation codes.
+- Monitor account-level security events.
+
+## 2.6 Platform Invitation Code Management
+
+Create a central invitation code management interface.
+
+The Platform Owner can:
+
+- Generate Business Owner invitation codes.
+- Assign each code to a specific organization.
+- Configure expiration dates.
+- Configure usage limits.
+- Revoke codes.
+- View redemption history.
+- View code status.
+
+Only the ROOT PLATFORM OWNER can generate Business Owner invitation codes.
+
+## 2.7 Platform Settings
+
+Create a private Platform Settings section.
+
+Only the ROOT PLATFORM OWNER can access it.
+
+Include:
+
+- Global application configuration.
+- Platform branding.
+- Global subscription settings.
+- Subscription pricing.
+- Security configuration.
+- Authentication configuration.
+- Language defaults.
+- Global notifications.
+- Platform-wide feature controls.
+
+No Business Owner or Business Manager may modify these settings.
+
+## 2.8 Platform Security and Audit Logs
+
+Create a global security and audit dashboard.
+
+Record:
+
+- Organization creation.
+- Business Owner account creation.
+- Invitation code generation.
+- Invitation redemption.
+- Invitation revocation.
+- Subscription changes.
+- Organization suspension.
+- Organization reactivation.
+- Platform setting changes.
+- Financial administration actions.
+- Unauthorized access attempts.
+
+Every sensitive action must record its actor, timestamp, organization context, and action details.
+
+Protect audit records against unauthorized modification.
+
+---
+
+# PART 3 – STRICT SEPARATION BETWEEN PLATFORM MANAGEMENT AND CUSTOMER BUSINESS OPERATIONS
+
+THIS IS ONE OF THE MOST IMPORTANT REQUIREMENTS.
+
+The ROOT PLATFORM OWNER owns FOCUS Rewards as a SaaS product.
+
+The Platform Owner is NOT the operational manager of customer organizations.
+
+The Platform Owner is responsible for selling, maintaining, and managing the platform.
+
+Customer organizations are responsible for their own employees, managers, rewards, analytics, and internal operations.
+
+## 3.1 What the Platform Owner CAN SEE
+
+The Platform Owner can see:
+
+### Commercial Organization Information
+
+- All registered organization names.
+- Organization registration dates.
+- Business Owner identification and contact email.
+- Organization status.
+- Subscription plan.
+- Subscription price.
+- Subscription start date.
+- Renewal date.
+- Expiration date.
+- Payment status.
+- Payment history.
+- Whether the organization has paid.
+- Whether payment is overdue.
+- Whether a subscription has been cancelled or suspended.
+
+### Global Platform Financial Information
+
+- Total revenue.
+- Monthly recurring revenue.
+- Annual recurring revenue.
+- Revenue by subscription plan.
+- Revenue per organization.
+- Number of paying organizations.
+- Number of unpaid organizations.
+- Subscription growth.
+- Subscription cancellations.
+- Failed payments.
+
+### Aggregate Platform Statistics
+
+The Platform Owner may see limited aggregated statistics about platform usage, including:
+
+- Total registered organizations.
+- Total active subscriptions.
+- Overall platform usage volume.
+- Total registered platform accounts as an aggregate count, where necessary.
+- General system health.
+- Infrastructure performance.
+- Platform-wide service availability.
+
+Aggregate statistics must not expose individual employee identities, performance, or internal company analytics.
+
+## 3.2 What the Platform Owner MUST NOT SEE
+
+The Platform Owner must NOT have routine access to customer organizations' internal operations.
+
+Specifically, the Platform Owner must NOT see:
+
+- Individual employee dashboards.
+- Individual employee performance graphs.
+- Employee productivity reports.
+- Employee focus session histories.
+- Individual employee focus statistics.
+- Employee attendance records.
+- Employee GPS locations.
+- Employee schedules.
+- Individual employee points history.
+- Individual employee rewards history.
+- Internal team performance graphs.
+- Department analytics.
+- Classroom analytics.
+- Internal manager reports.
+- Individual employee activity feeds.
+- Private employee information.
+- Internal operational dashboards.
+- Detailed organization-level employee analytics.
+
+The Platform Owner must not have an interface that allows browsing or inspecting the daily internal activities of customer organizations.
+
+The Platform Owner must not manage customer employees or interfere with customer operational management.
+
+The Platform Owner must not have unrestricted organization impersonation or unrestricted database browsing.
+
+## 3.3 Business Owner Responsibility
+
+Each Business Owner is responsible for their own organization's internal operations.
+
+Business Owners can see and manage:
+
+- Their own employees.
+- Their own managers.
+- Their own internal analytics.
+- Their own performance graphs.
+- Their own focus sessions.
+- Their own team reports.
+- Their own rewards.
+- Their own points and transactions.
+- Their own permitted attendance information.
+- Their own organizational settings.
+
+Business Owner A must never see Business Owner B's internal information.
+
+## 3.4 Business Manager Responsibility
+
+Business Managers can access only authorized operational functions within their assigned organization.
+
+They can view employee and team information according to the permissions granted by their Business Owner.
+
+They cannot access Platform Owner information or another organization's information.
+
+## 3.5 Privacy Enforcement
+
+This separation must be implemented at the backend and database level.
+
+Do not simply hide employee analytics from the Platform Owner interface.
+
+The Platform Owner's ordinary APIs must not return individual employee information or internal organization analytics.
+
+Direct API requests for restricted information must be rejected.
+
+If exceptional technical support access is ever required, implement it as a separate, explicitly authorized, audited, time-limited process. It must never be part of the normal Platform Owner dashboard.
+
+---
+
+# PART 4 – BUSINESS OWNER: INDEPENDENT ORGANIZATION MANAGEMENT
+
+## 4.1 Business Owner Invitation Process
+
+Every Business Owner must receive a unique invitation code directly from the Platform Owner.
+
+The process:
+
+1. The Platform Owner creates an organization.
+2. The Platform Owner enters the organization details.
+3. The Platform Owner generates a unique Business Owner invitation code.
+4. The Platform Owner sends the code to the intended Business Owner.
+5. The Business Owner opens FOCUS Rewards.
+6. The Business Owner registers or signs in.
+7. The Business Owner enters the invitation code.
+8. The backend validates the code.
+9. The system assigns the account to the correct organization.
+10. The system grants BUSINESS OWNER permissions.
+
+The invitation code must be associated with one specific organization.
+
+The Business Owner cannot select another organization during redemption or independently change their assigned organization.
+
+## 4.2 Business Owner Dashboard
+
+Create a professional, independent Business Owner dashboard.
+
+Each Business Owner must see only their own organization's information.
+
+Include:
+
+- Organization overview.
+- Employee management.
+- Business Manager management.
+- Reward management.
+- Organization analytics.
+- Employee activity.
+- Focus session statistics.
+- Team performance graphs.
+- Organization settings.
+- Subscription information.
+- Employee invitation code management.
+
+Business Owners can:
+
+- Manage their organization.
+- Edit permitted organization settings.
+- Appoint Business Managers.
+- Remove Business Managers.
+- Invite employees.
+- Generate Employee invitation codes.
+- Manage their reward catalog.
+- Monitor employee performance.
+- View internal analytics.
+- Manage their team.
+
+## 4.3 Strict Organization Isolation
+
+Business Owner A must NEVER access Business Owner B's:
+
+- Employees.
+- Managers.
+- Rewards.
+- Points.
+- Transactions.
+- Focus sessions.
+- Analytics.
+- Settings.
+- Invitation codes.
+- Internal reports.
+
+Business Owners cannot access global platform revenue or Platform Owner settings.
+
+Business Owners cannot independently create platform-level organizations.
+
+---
+
+# PART 5 – BUSINESS MANAGER: EMPLOYEE AND TEAM MANAGEMENT
+
+## 5.1 Appointment by Business Owner
+
+The Business Owner decides who becomes a Business Manager.
+
+Create a management interface where the Business Owner can:
+
+- Select an existing employee and promote them to Business Manager.
+- Invite a new Business Manager where permitted.
+- Assign management permissions.
+- Revoke management permissions.
+- Suspend a Business Manager.
+- View Business Manager activity.
+
+Business Managers must remain associated with their assigned organization.
+
+## 5.2 Business Manager Permissions
+
+Business Managers can:
+
+- Manage employees within their organization.
+- Generate Employee invitation codes.
+- Invite new employees.
+- Monitor employee activity.
+- View permitted employee analytics.
+- View authorized team performance graphs.
+- Manage permitted operational settings.
+- Assist with reward management where authorized.
+- Manage team operations.
+
+Business Managers cannot:
+
+- Access Platform Owner settings.
+- View global subscriptions.
+- View global platform revenue.
+- Create platform organizations.
+- Generate Business Owner invitation codes.
+- Access another business.
+- Change their own role.
+- Promote themselves to Business Owner or Platform Owner.
+- Grant themselves additional privileges.
+
+The Business Owner retains ultimate control over the organization's management structure.
+
+---
+
+# PART 6 – EMPLOYEE: PERSONAL ACCOUNT
+
+Employees must join through an Employee invitation code.
+
+The code is generated by an authorized Business Owner or Business Manager.
+
+The registration process:
+
+1. The manager generates an Employee invitation code.
+2. The manager shares it with the intended employee.
+3. The employee opens FOCUS Rewards.
+4. The employee registers or signs in.
+5. The employee enters the invitation code.
+6. The backend validates the code.
+7. The employee is assigned to the correct organization.
+8. The employee receives EMPLOYEE permissions.
+
+Employees can access:
+
+- Personal focus sessions.
+- Personal points.
+- Personal rewards.
+- Personal progress.
+- Personal statistics.
+- Authorized organization rewards.
+- Their own activity history.
+
+Employees cannot access administrative functions or unauthorized employee information.
+
+---
+
+# PART 7 – TWO-LEVEL INVITATION CODE SYSTEM
+
+Implement two completely independent invitation systems.
+
+## 7.1 BUSINESS OWNER INVITATION CODES
+
+Generated exclusively by the ROOT PLATFORM OWNER.
+
+Each code must:
+
+- Be unique.
+- Be associated with one organization.
+- Grant BUSINESS OWNER permissions only.
+- Have an expiration date.
+- Support usage limits.
+- Support revocation.
+- Have a redemption history.
+- Be stored securely as a cryptographic hash.
+
+## 7.2 EMPLOYEE INVITATION CODES
+
+Generated by authorized Business Owners and Business Managers.
+
+Each code must:
+
+- Be unique.
+- Be associated with the manager's organization.
+- Grant EMPLOYEE permissions only.
+- Have an expiration date.
+- Support usage limits.
+- Support revocation.
+- Have a redemption history.
+- Be stored securely as a cryptographic hash.
+
+## 7.3 Invitation Security
+
+Never trust the role, organization ID, or permissions submitted by the frontend.
+
+The backend must determine permissions from the authenticated user and validated invitation code.
+
+An Employee code must never grant Business Owner permissions.
+
+A Business Owner code must never grant ROOT PLATFORM OWNER permissions.
+
+Revoked, expired, and exhausted codes must be rejected.
+
+---
+
+# PART 8 – DATABASE ARCHITECTURE AND MULTI-TENANT ISOLATION
+
+Implement a genuine multi-tenant database architecture.
+
+Each organization must have a unique and permanent organization_id.
+
+All organization-related records must be associated with the correct organization.
+
+This includes:
+
+- Users.
+- Employees.
+- Managers.
+- Rewards.
+- Transactions.
+- Points.
+- Focus sessions.
+- Analytics.
+- Organization settings.
+- Invitation codes.
+- Activity records.
+
+Implement strict tenant isolation at the backend and database level.
+
+Every protected request must verify:
+
+1. Authenticated user.
+2. Actual user role.
+3. Organization membership.
+4. Organization ownership.
+5. Requested action permissions.
+
+Never rely only on frontend route protection.
+
+Prevent:
+
+- IDOR vulnerabilities.
+- Privilege escalation.
+- Unauthorized database queries.
+- Cross-tenant data exposure.
+- Unauthorized role changes.
+- Unauthorized access through direct API calls.
+
+Use database-level policies where supported by the existing infrastructure.
+
+The Platform Owner's normal APIs must expose commercial and aggregate platform information only, not individual customer operational data.
+
+---
+
+# PART 9 – ROLE-BASED DASHBOARDS AND NAVIGATION
+
+Create four independent management environments.
+
+## ROOT PLATFORM OWNER
+
+Exclusive platform-wide commercial and administrative management.
+
+## BUSINESS OWNER
+
+Management of one specific organization, including internal analytics and employees.
+
+## BUSINESS MANAGER
+
+Authorized operational management within one organization.
+
+## EMPLOYEE
+
+Personal FOCUS Rewards experience.
+
+Each role must have its own protected routes, navigation, and backend permissions.
+
+Do not simply hide unauthorized menu items.
+
+Unauthorized API requests and direct URL access must be rejected by the backend.
+
+---
+
+# PART 10 – SUBSCRIPTION LIFECYCLE AND BUSINESS CONTROL
+
+The Platform Owner controls the commercial relationship with every organization.
+
+Implement:
+
+- Organization subscription activation.
+- Subscription renewal.
+- Subscription suspension.
+- Subscription cancellation.
+- Subscription expiration.
+- Subscription reactivation.
+- Payment status.
+- Billing history.
+- Failed payment tracking.
+
+When a subscription expires or is suspended, enforce appropriate access restrictions.
+
+Preserve organizational data according to the retention policy.
+
+Business Owners can view their own subscription information without access to global financial information.
+
+---
+
+# PART 11 – SECURITY AND ORIGINAL OWNER PROTECTION
+
+The original ROOT PLATFORM OWNER account must have protected root authority.
+
+Implement:
+
+- Secure authentication.
+- Server-side authorization.
+- Secure password hashing.
+- Protected account provisioning.
+- Role escalation prevention.
+- Tenant isolation.
+- Session validation.
+- Audit logging.
+- Protection against unauthorized account modification.
+- Rate limiting for authentication and invitation redemption.
+- Secure secret management.
+
+No user may become ROOT PLATFORM OWNER through registration, invitation codes, frontend manipulation, or API manipulation.
+
+Do not store plaintext passwords or private access codes in application source code.
+
+The original owner's identity must be protected independently of normal Business Owner and Business Manager permissions.
+
+---
+
+# PART 12 – PRESERVE THE EXISTING FOCUS REWARDS APPLICATION
+
+Before implementation, inspect the existing application thoroughly.
+
+The existing project is built using Google AI Studio.
+
+Do not assume Base44 or replace the current technology stack.
+
+Inspect the actual existing frontend, backend, database, authentication system, and hosting configuration.
+
+Preserve:
+
+- Existing user accounts.
+- Existing organizations.
+- Existing employee data.
+- Existing reward data.
+- Existing focus functionality.
+- Existing analytics.
+- Existing subscription functionality.
+- Existing languages.
+- Existing Black & Gold premium visual design.
+
+Perform safe database migrations.
+
+Do not delete existing data.
+
+Do not create duplicate organizations or accounts.
+
+Maintain compatibility with existing functionality.
+
+Keep the application professional, premium, consistent, and enterprise-oriented.
+
+---
+
+# PART 13 – REQUIRED AUTOMATED TESTING
+
+Implement automated security and functionality tests.
+
+Verify:
+
+1. The original Platform Owner can access all commercial organization records.
+2. Only the verified original Platform Owner can access the global dashboard.
+3. Business Owner A cannot access Business Owner B's organization.
+4. Business Managers cannot access Platform Owner settings.
+5. Employees cannot access management dashboards.
+6. Business Owner codes cannot grant Platform Owner permissions.
+7. Employee codes cannot grant Business Owner permissions.
+8. Expired codes are rejected.
+9. Revoked codes are rejected.
+10. Cross-tenant API requests are rejected.
+11. Unauthorized subscription changes are rejected.
+12. Global financial information is inaccessible to non-Platform Owner roles.
+13. Users cannot change their own roles.
+14. Direct URL access cannot bypass authorization.
+15. Unauthorized database operations are rejected.
+16. The Platform Owner cannot access individual employee performance graphs.
+17. The Platform Owner cannot access individual focus session histories.
+18. The Platform Owner cannot view employee GPS locations.
+19. The Platform Owner cannot browse internal organization analytics.
+20. Business Owners can access their own employee analytics.
+21. Business Managers can access only authorized internal data.
+22. Platform Owner APIs return only commercial and permitted aggregate information.
+
+Run:
+
+- Authentication tests.
+- Authorization tests.
+- Database isolation tests.
+- Invitation system tests.
+- API security tests.
+- Privacy tests.
+- TypeScript checks.
+- Production build checks.
+
+Do not claim security has been implemented unless the relevant tests have actually passed.
+
+---
+
+# PART 14 – FINAL IMPLEMENTATION REPORT
+
+After implementation, provide a detailed report including:
+
+1. What was implemented.
+2. What database changes were made.
+3. How the ROOT PLATFORM OWNER account was securely established.
+4. How Business Owner invitation codes work.
+5. How Employee invitation codes work.
+6. How tenant isolation is enforced.
+7. Which dashboards were created.
+8. How global subscription and financial management works.
+9. How customer data privacy is enforced.
+10. Which security tests passed.
+11. Which tests failed.
+12. Any remaining issues.
+13. Required environment variables.
+14. Server and hosting requirements.
+15. Any external integrations still required.
+
+If a feature requires payment infrastructure, hosting, database configuration, or credentials, explain exactly what is still required.
+
+Do not simulate functionality that has not been implemented.
+
+---
+
+# FINAL PRODUCT REQUIREMENT
+
+FOCUS Rewards must become a genuine enterprise-grade multi-tenant SaaS platform.
+
+The original Platform Owner, identified through the securely verified account noamiosefi@gmail.com, owns and manages the entire SaaS platform.
+
+The Platform Owner can see:
+
+- All registered organizations.
+- Business Owner contact information.
+- Subscription types.
+- Payment statuses.
+- Which organizations have paid.
+- Which organizations have not paid.
+- Subscription renewals.
+- Global platform revenue.
+- Commercial analytics.
+- Platform health.
+- Aggregate platform statistics.
+
+The Platform Owner must NOT routinely see:
+
+- Individual employee information.
+- Employee performance graphs.
+- Employee productivity statistics.
+- Employee focus histories.
+- Employee GPS locations.
+- Internal business reports.
+- Internal organization analytics.
+
+Each Business Owner controls only their own organization and its internal operations.
+
+Each Business Manager manages only authorized employees within that organization.
+
+Each Employee has access only to their personal account and permitted organizational features.
+
+The separation between platform administration and customer business operations must be enforced at every technical layer.
+
+The final result must be secure, scalable, commercially usable, privacy-conscious, and ready for deployment to production infrastructure.
+
+Work on the existing project. Preserve existing functionality. Do not declare completion until implementation, security verification, privacy verification, and production checks are complete.

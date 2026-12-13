@@ -1,0 +1,244 @@
+name: Stage 2B.8.3 — Automated CI Verification (Docker + PostgreSQL 16)
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-verification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-docker-and-pg16:
+    name: Build, Test, PG16 Migrations/Security & Docker Runtime Verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    env:
+      CI_IMAGE_TAG: focus-rewards:ci-${{ github.run_id }}-${{ github.run_attempt }}
+      CI_PG_CONTAINER: focus-ci-pg-${{ github.run_id }}-${{ github.run_attempt }}
+      CI_APP_CONTAINER: focus-ci-app-${{ github.run_id }}-${{ github.run_attempt }}
+      FOCUS_TEST_DB_NAME: focus_ci_disposable_test
+      PG_PORT: '55432'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies cleanly from package-lock.json
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+
+      - name: Verify TypeScript, unit test suite, production build & migration checksums
+        run: |
+          set -euo pipefail
+          npm test
+          npm run lint
+          npm run build
+          sha256sum -c scripts/db/migrations.sha256
+          node scripts/db/migrate.mjs --plan
+
+      - name: Build production Docker image
+        run: |
+          set -euo pipefail
+          docker build --tag "${CI_IMAGE_TAG}" .
+
+      - name: Audit Docker image for absence of .env files, secrets & runtime DB files
+        run: |
+          set -euo pipefail
+          docker run --rm --entrypoint sh "${CI_IMAGE_TAG}" -c '
+            set -eu
+            if find /app -maxdepth 4 -name ".env*" ! -name ".env.example" | grep -q .; then
+              echo "ERROR: Unexpected .env file detected inside Docker image."
+              exit 1
+            fi
+            if [ -e /app/data/focus-rewards-db.json ]; then
+              echo "ERROR: Runtime JSON database file detected inside Docker image."
+              exit 1
+            fi
+            echo "Verified: built image contains no .env files or runtime database snapshots."
+          '
+
+      - name: Generate ephemeral disposable CI credentials
+        run: |
+          set -euo pipefail
+          PG_SUPER_PW="$(openssl rand -hex 24)"
+          PG_MIGRATOR_PW="$(openssl rand -hex 24)"
+          PG_APP_PW="$(openssl rand -hex 24)"
+          PG_WEBHOOK_PW="$(openssl rand -hex 24)"
+          CI_SESSION_SECRET="$(openssl rand -hex 32)"
+          CI_ROOT_PW="CiRoot#$(openssl rand -hex 12)!"
+          CI_OWNER_PW="CiOwner#$(openssl rand -hex 12)!"
+
+          for secret_val in \
+            "$PG_SUPER_PW" \
+            "$PG_MIGRATOR_PW" \
+            "$PG_APP_PW" \
+            "$PG_WEBHOOK_PW" \
+            "$CI_SESSION_SECRET" \
+            "$CI_ROOT_PW" \
+            "$CI_OWNER_PW"; do
+            echo "::add-mask::${secret_val}"
+          done
+
+          {
+            echo "PG_SUPER_PW=${PG_SUPER_PW}"
+            echo "PG_MIGRATOR_PW=${PG_MIGRATOR_PW}"
+            echo "PG_APP_PW=${PG_APP_PW}"
+            echo "PG_WEBHOOK_PW=${PG_WEBHOOK_PW}"
+            echo "CI_SESSION_SECRET=${CI_SESSION_SECRET}"
+            echo "CI_ROOT_PW=${CI_ROOT_PW}"
+            echo "CI_OWNER_PW=${CI_OWNER_PW}"
+            echo "DATABASE_URL_ADMIN=postgresql://postgres:${PG_SUPER_PW}@127.0.0.1:${PG_PORT}/${FOCUS_TEST_DB_NAME}"
+            echo "DATABASE_URL_MIGRATOR=postgresql://focus_migrate_service:${PG_MIGRATOR_PW}@127.0.0.1:${PG_PORT}/${FOCUS_TEST_DB_NAME}"
+            echo "DATABASE_URL_APP=postgresql://focus_app_service:${PG_APP_PW}@127.0.0.1:${PG_PORT}/${FOCUS_TEST_DB_NAME}"
+            echo "DATABASE_URL_WEBHOOK=postgresql://focus_webhook_service:${PG_WEBHOOK_PW}@127.0.0.1:${PG_PORT}/${FOCUS_TEST_DB_NAME}"
+          } >> "${GITHUB_ENV}"
+
+      - name: Start isolated disposable PostgreSQL 16 container and wait for readiness
+        run: |
+          set -euo pipefail
+          docker run -d \
+            --name "${CI_PG_CONTAINER}" \
+            -p "127.0.0.1:${PG_PORT}:5432" \
+            -e POSTGRES_USER=postgres \
+            -e "POSTGRES_PASSWORD=${PG_SUPER_PW}" \
+            -e "POSTGRES_DB=${FOCUS_TEST_DB_NAME}" \
+            postgres:16
+
+          for i in $(seq 1 60); do
+            if docker exec "${CI_PG_CONTAINER}" pg_isready -h 127.0.0.1 -p 5432 -U postgres -d "${FOCUS_TEST_DB_NAME}" >/dev/null 2>&1; then
+              echo "Disposable PostgreSQL 16 service is ready."
+              exit 0
+            fi
+            sleep 1
+          done
+
+          echo "ERROR: Disposable PostgreSQL 16 failed to become ready within 60s."
+          docker logs "${CI_PG_CONTAINER}" || true
+          exit 1
+
+      - name: Bootstrap PG roles, apply migrations 001-015 as migration-only role & verify checksums
+        run: |
+          set -euo pipefail
+          docker exec -e "PGPASSWORD=${PG_SUPER_PW}" -i "${CI_PG_CONTAINER}" \
+            psql -U postgres -d "${FOCUS_TEST_DB_NAME}" -v ON_ERROR_STOP=1 \
+            < scripts/db/bootstrap_roles.sql
+
+          {
+            echo "ALTER ROLE focus_migrate_service WITH PASSWORD '${PG_MIGRATOR_PW}';"
+            echo "ALTER ROLE focus_app_service WITH PASSWORD '${PG_APP_PW}';"
+            echo "ALTER ROLE focus_webhook_service WITH PASSWORD '${PG_WEBHOOK_PW}';"
+            echo "GRANT CONNECT ON DATABASE ${FOCUS_TEST_DB_NAME} TO focus_migrate_service, focus_app_service, focus_webhook_service;"
+          } | docker exec -e "PGPASSWORD=${PG_SUPER_PW}" -i "${CI_PG_CONTAINER}" \
+            psql -U postgres -d "${FOCUS_TEST_DB_NAME}" -v ON_ERROR_STOP=1
+
+          node scripts/db/migrate.mjs
+
+          MIG_SUMMARY="$(docker exec -e "PGPASSWORD=${PG_SUPER_PW}" "${CI_PG_CONTAINER}" \
+            psql -U postgres -d "${FOCUS_TEST_DB_NAME}" -Atqc \
+            "SELECT COUNT(*)::text || ':' || COALESCE(MIN(version),0)::text || ':' || COALESCE(MAX(version),0)::text FROM public.schema_migrations;")"
+          echo "schema_migrations summary: ${MIG_SUMMARY}"
+          if [ "${MIG_SUMMARY}" != "15:1:15" ]; then
+            echo "ERROR: Expected 15 contiguous migrations (15:1:15), got ${MIG_SUMMARY}"
+            exit 1
+          fi
+
+          sha256sum -c scripts/db/migrations.sha256
+
+      - name: Run PostgreSQL 16 security validation SQL suite (010)
+        run: |
+          set -euo pipefail
+          docker exec -e "PGPASSWORD=${PG_SUPER_PW}" -i "${CI_PG_CONTAINER}" \
+            psql -U postgres -d "${FOCUS_TEST_DB_NAME}" -v ON_ERROR_STOP=1 \
+            < scripts/db/tests/010_stage2b1_security_validation.sql
+
+      - name: Run live PostgreSQL 16 HTTP integration test suite (013)
+        env:
+          FOCUS_DISPOSABLE_TEST_DB: 'true'
+        run: |
+          set -euo pipefail
+          node --experimental-strip-types --test scripts/db/tests/013_live_pg_http_integration.ts
+
+      - name: Verify production Docker container runtime, health/readiness, persistence & restart durability
+        run: |
+          set -euo pipefail
+          # Reset runtime app state row cleanly after integration suite before container boot
+          docker exec -e "PGPASSWORD=${PG_SUPER_PW}" "${CI_PG_CONTAINER}" \
+            psql -U postgres -d "${FOCUS_TEST_DB_NAME}" -v ON_ERROR_STOP=1 \
+            -c "DELETE FROM public.focus_runtime_state WHERE state_key = 'primary';"
+
+          docker run -d \
+            --name "${CI_APP_CONTAINER}" \
+            --network host \
+            -e NODE_ENV=production \
+            -e PORT=3000 \
+            -e TRUST_PROXY_HOPS=1 \
+            -e ALLOW_CUSTOM_ROOT_BOOTSTRAP_EMAIL=true \
+            -e ROOT_PLATFORM_OWNER_EMAIL=ci-root@focus-ci.local \
+            -e "AUTH_SESSION_SECRET=${CI_SESSION_SECRET}" \
+            -e "DATABASE_URL=${DATABASE_URL_APP}" \
+            "${CI_IMAGE_TAG}"
+
+          export CI_APP_BASE_URL="http://127.0.0.1:3000"
+          export CI_TEST_ROOT_EMAIL="ci-root@focus-ci.local"
+          export CI_TEST_ROOT_PASSWORD="${CI_ROOT_PW}"
+          export CI_TEST_OWNER_EMAIL="ci-owner@focus-ci.local"
+          export CI_TEST_OWNER_PASSWORD="${CI_OWNER_PW}"
+
+          node scripts/ci/verify-docker-runtime.mjs --phase=before-pg-down
+
+          # Verify /api/health/ready returns 503 when PostgreSQL stops and recovers to 200 when PG starts
+          docker stop "${CI_PG_CONTAINER}"
+          node scripts/ci/verify-docker-runtime.mjs --phase=pg-down
+
+          docker start "${CI_PG_CONTAINER}"
+          for i in $(seq 1 40); do
+            if docker exec "${CI_PG_CONTAINER}" pg_isready -h 127.0.0.1 -p 5432 -U postgres -d "${FOCUS_TEST_DB_NAME}" >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          node scripts/ci/verify-docker-runtime.mjs --phase=after-pg-up
+
+          # Replace container cleanly to prove persisted mutation survives full container restart
+          docker rm -f "${CI_APP_CONTAINER}"
+          docker run -d \
+            --name "${CI_APP_CONTAINER}-restarted" \
+            --network host \
+            -e NODE_ENV=production \
+            -e PORT=3000 \
+            -e TRUST_PROXY_HOPS=1 \
+            -e ALLOW_CUSTOM_ROOT_BOOTSTRAP_EMAIL=true \
+            -e ROOT_PLATFORM_OWNER_EMAIL=ci-root@focus-ci.local \
+            -e "AUTH_SESSION_SECRET=${CI_SESSION_SECRET}" \
+            -e "DATABASE_URL=${DATABASE_URL_APP}" \
+            "${CI_IMAGE_TAG}"
+
+          node scripts/ci/verify-docker-runtime.mjs --phase=after-app-restart
+
+      - name: Dump container diagnostics on failure (no secrets)
+        if: failure()
+        run: |
+          docker logs "${CI_APP_CONTAINER}" 2>&1 | tail -n 80 || true
+          docker logs "${CI_APP_CONTAINER}-restarted" 2>&1 | tail -n 80 || true
+          docker logs "${CI_PG_CONTAINER}" 2>&1 | tail -n 50 || true
+
+      - name: Cleanup disposable containers and CI image
+        if: always()
+        run: |
+          docker rm -f "${CI_APP_CONTAINER}" "${CI_APP_CONTAINER}-restarted" "${CI_PG_CONTAINER}" 2>/dev/null || true
+          docker rmi -f "${CI_IMAGE_TAG}" 2>/dev/null || true
