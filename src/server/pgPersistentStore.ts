@@ -666,12 +666,28 @@ export async function createPostgresFocusDatabase<TState>(params: {
   const transact = <TResult>(
     mutator: (draft: TState) => TResult | Promise<TResult>
   ): Promise<TResult> => {
-    return enqueueTx(async (committed) => {
+    return enqueueTx((committed) => {
       const draft = structuredClone(committed);
-      const result = await mutator(draft);
+      const result = mutator(draft);
+
+      // Keep synchronous transactions synchronous. An unconditional await
+      // yields to the event loop even when the mutator returns a plain value,
+      // allowing unrelated updateSync() calls to interleave and falsely trip
+      // the concurrent-mutation guard.
+      if (
+        result !== null &&
+        (typeof result === 'object' || typeof result === 'function') &&
+        typeof (result as Promise<TResult>).then === 'function'
+      ) {
+        return Promise.resolve(result).then((resolved) => ({
+          snapshot: draft,
+          buildResult: () => resolved,
+        }));
+      }
+
       return {
         snapshot: draft,
-        buildResult: () => result,
+        buildResult: () => result as TResult,
       };
     });
   };
