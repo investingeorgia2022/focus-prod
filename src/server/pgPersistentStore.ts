@@ -530,7 +530,23 @@ export async function createPostgresFocusDatabase<TState>(params: {
           };
           const opSeqBeforePrepare = nextOpId;
           try {
-            prepared = await tx.prepare(committedState);
+            const prepareResult = tx.prepare(committedState);
+            // Do not yield between capturing opSeqBeforePrepare and checking
+            // nextOpId when preparation is synchronous. A bare await on a
+            // non-Promise still yields to the event loop and lets unrelated
+            // updateSync() calls trigger a false concurrent-mutation error.
+            if (
+              prepareResult !== null &&
+              typeof prepareResult === 'object' &&
+              typeof (prepareResult as Promise<unknown>).then === 'function'
+            ) {
+              prepared = await prepareResult;
+            } else {
+              prepared = prepareResult as {
+                snapshot: TState;
+                buildResult: (nextRev: number) => unknown;
+              };
+            }
           } catch (mutatorErr) {
             pendingWriteCount = Math.max(0, pendingWriteCount - 1);
             resetStagedToCommittedIfIdle();
