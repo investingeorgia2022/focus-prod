@@ -679,7 +679,7 @@ export async function createPostgresFocusDatabase<TState>(params: {
         (typeof result === 'object' || typeof result === 'function') &&
         typeof (result as Promise<TResult>).then === 'function'
       ) {
-        return Promise.resolve(result).then((resolved) => ({
+        return Promise.resolve(result as Promise<TResult>).then((resolved) => ({
           snapshot: draft,
           buildResult: () => resolved,
         }));
