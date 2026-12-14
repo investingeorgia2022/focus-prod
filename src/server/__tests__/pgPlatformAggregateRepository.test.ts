@@ -49,7 +49,7 @@ describe('Stage 2B.9.5 — platform aggregate repository', () => {
       stepUpVerifiedUntil: null,
     });
 
-    const result = await loadPlatformOwnerDashboard(fixture.pool, 'a-valid-session-token-123');
+    const result = await loadPlatformOwnerDashboard(fixture.pool, 'opaque-session-id-123');
 
     assert.equal(result.organizationCommercialUsage.length, 1);
     assert.equal(result.dashboardAggregates.length, 1);
@@ -64,7 +64,7 @@ describe('Stage 2B.9.5 — platform aggregate repository', () => {
       'SELECT * FROM public.platform_get_readiness_metrics()',
       'COMMIT',
     ]);
-    assert.deepEqual(fixture.calls[1]?.values, ['a-valid-session-token-123']);
+    assert.deepEqual(fixture.calls[1]?.values, ['opaque-session-id-123']);
     assert.equal(fixture.calls.some((call) => /FROM public\\.(users|focus_sessions|focus_events|rewards|redemptions)\\b/i.test(call.text)), false);
   });
 
@@ -78,7 +78,7 @@ describe('Stage 2B.9.5 — platform aggregate repository', () => {
     });
 
     await assert.rejects(
-      loadPlatformOwnerDashboard(fixture.pool, 'a-valid-session-token-123'),
+      loadPlatformOwnerDashboard(fixture.pool, 'opaque-session-id-123'),
       /Platform Owner role required/,
     );
     assert.deepEqual(fixture.calls.map((call) => call.text), [
@@ -101,7 +101,7 @@ describe('Stage 2B.9.5 — platform aggregate repository', () => {
     const pool: VerifiedContextPool = { async connect() { return client; } };
 
     await assert.rejects(
-      loadPlatformOwnerDashboard(pool, 'a-valid-session-token-123'),
+      loadPlatformOwnerDashboard(pool, 'opaque-session-id-123'),
       /INVALID_OR_EXPIRED_SESSION/,
     );
     assert.deepEqual(calls, ['BEGIN', contextSql, 'ROLLBACK']);
