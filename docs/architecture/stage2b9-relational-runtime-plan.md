@@ -43,3 +43,89 @@ Status: design/audit checkpoint only. No production database was accessed and no
 ## Current conclusion
 
 The repository has a substantial relational schema and RLS foundation, but the active PostgreSQL persistence architecture still serializes the application state into a single JSONB payload. Stage 2B.9 must migrate the runtime access paths, not merely add more schema or policies.
+
+
+---
+
+## Stage 2B.9.1 — Schema-to-Runtime Inventory (repository inspection)
+
+### Runtime state contract
+
+`FocusDatabaseSchema` in `src/server/types.ts` contains these collections:
+
+| Runtime collection | Existing relational target | Notes |
+|---|---|---|
+| organizations | organizations | Commercial/org metadata |
+| users | users | Sensitive identity and role data |
+| structures | structures | Tenant teams/departments/branches |
+| focusSessions | focus_sessions | Operational focus records |
+| focusEvents | focus_events | Operational event stream |
+| tasks | tasks | Tenant work/task records |
+| goals | goals | Tenant goals |
+| storeItems | rewards | Reward catalog |
+| rewardCategories | reward_categories | Optional collection |
+| redemptions | redemptions | Reward redemption records |
+| ledger | coin_transactions | FocusCoins ledger |
+| challenges | challenges | Tenant challenges |
+| notifications | notifications | Tenant notifications |
+| auditLogs | audit_logs | Audit chain / scope rules |
+| passwordResets | password_resets | Auth-secret table; definer-only policy after 007 |
+| sessions | user_sessions | Auth-secret table; definer-only policy after 007 |
+| invitations | invitations | Tenant invitations |
+| subscriptions | subscriptions | Commercial data |
+| subscriptionPayments | subscription_payments | Commercial data |
+| subscriptionContracts | subscription_contracts | Commercial data |
+| subscriptionHistory | subscription_history | Commercial data |
+| timetables | class_timetables | Legacy school-domain collection |
+| liveLessonSessions | live_lesson_sessions | Legacy school-domain collection |
+| schoolGpsEvents | school_gps_events | Legacy school-domain collection |
+| platformSettings | platform_settings | Platform-only |
+| platformPlans | platform_plans | Platform commercial configuration |
+| businessOnboardingInvites | business_onboarding_invites | Platform onboarding |
+| orgAccessCodes | org_access_codes | Tenant onboarding/access |
+| emailVerifications | email_verifications | Auth-secret table; definer-only policy after 007 |
+| processedWebhookEvents | payment_webhook_events | Webhook idempotency |
+| temporaryEntitlementGrants | temporary_entitlement_grants | Commercial entitlements |
+| additionalSeatPurchases | additional_seat_purchases | Commercial entitlements |
+| entitlementViolations | entitlement_violations | Commercial/platform audit |
+| departmentBudgets | department_budget_allocations | Tenant budget |
+| enterpriseSlaConfigs | enterprise_sla_configs | Tenant contract configuration |
+| approvalWorkflowConfigs | approval_workflow_configs | Tenant approval configuration |
+| bonusSettings | bonus_settings | Bonus module |
+| bonusBudgets | bonus_budgets | Bonus module |
+| bonusBudgetAllocations | bonus_budget_allocations | Bonus module |
+| bonusGoals | performance_goals | Bonus module |
+| bonusGoalRevisions | goal_revisions | Bonus module |
+| bonusGoalMeasurements | goal_measurements | Bonus module |
+| bonusCycles | bonus_cycles | Bonus module |
+| bonusRecommendations | bonus_recommendations | Bonus module |
+| bonusApprovals | bonus_approvals | Bonus module |
+| bonusDistributions | bonus_distributions | Bonus module |
+| bonusAuditEvents | bonus_audit_events | Bonus module |
+
+The inventory shows that most application collections already have plausible relational targets. The key missing work is not to create duplicate tables; it is to replace the whole-state persistence adapter with repositories that preserve existing domain semantics and transaction boundaries.
+
+### RLS coverage observed in migration source
+
+- Migration 002 applies tenant isolation and explicit platform-owner denial to core operational tables: structures, focus_sessions, rewards, redemptions, coin_transactions, tasks, GPS attendance, and access-code redemption tables. It separately defines users and commercial/platform policies.
+- Migration 003 adds tenant RLS to reward_categories.
+- Migration 004 adds tenant RLS to entitlement and enterprise-configuration tables.
+- Migration 005 enables and forces RLS on all eleven bonus-management tables, with tenant-only policies that deny platform-owner access.
+- Migration 006 adds tenant RLS to invitations, focus_events, goals, challenges, notifications, and legacy school tables; commercial policies cover subscription contracts/history.
+- Migration 007 materially tightens the model: auth-secret tables become focus_definer-only; verified database claims replace trust in caller-supplied session variables for security helper functions; audit and notification policies are refined; platform privacy rules are tightened.
+- Migration 010 adds RLS to billing checkout intents, legacy audit archive, and rate-limit buckets, and defines restricted platform aggregate/readiness functions.
+
+### Important implementation constraint discovered
+
+Migration 002's original comments describe transaction-local `set_config('app.current_org_id', ...)` context. Migration 007 replaces the security helper functions with SECURITY DEFINER functions that read a verified database claim via `_app_verified_claim()`. Therefore Stage 2B.9 repositories MUST NOT assume that setting arbitrary `app.current_org_id` / `app.current_role` values is sufficient to establish identity. The new adapter must use the verified-claim issuance/validation path implemented by migrations 007–014, and tests must prove that a caller cannot forge or replay another tenant's claim.
+
+### Confirmed blocker remains
+
+`pgPersistentStore.ts` currently calls `runtime_app_state_load` and `runtime_app_state_save` (RPC mode) or reads/writes `focus_runtime_state.payload` (table mode). This loads/saves a complete `TState`, not individual domain records. The presence of RLS on relational targets does not make those policies the active row-level access boundary for records serialized inside that JSONB payload.
+
+### Stage 2B.9.1 conclusion
+
+- Relational target coverage: broad; most collections have an existing table.
+- RLS schema foundation: substantial; policies exist across core, bonus, auth, and commercial areas.
+- Runtime adoption: not established; current persistence adapter remains whole-state JSONB.
+- Safe next task: build a read-only access-path inventory of `focusBackend.ts` (collection mutations, transaction boundaries, role checks, and tenant scoping) before implementing repositories. No migration or live data operation is authorized by this inventory.
