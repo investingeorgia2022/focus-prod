@@ -28,6 +28,8 @@ import {
   redactPostgresUri,
   type PostgresJsonDatabase,
 } from './src/server/pgPersistentStore.ts';
+import { createPostgresLoginRateLimitDependencies } from './src/server/pgLoginRateLimit.ts';
+import { RelationalLoginError } from './src/server/pgRelationalLogin.ts';
 import { createJsonFileDatabase, type JsonFileDatabase } from './src/server/persistentStore.ts';
 import { createInitialFocusDatabase } from './src/server/seedData.ts';
 import type { AppRole, FocusDatabaseSchema } from './src/server/types.ts';
@@ -128,6 +130,14 @@ export function createFocusAppWithStore(
 
   const trustProxyHops = resolveTrustProxyHops();
   const pgDb = isPostgresStore(db) ? db : null;
+  const rateLimitSecret = process.env.AUTH_RATE_LIMIT_SECRET?.trim();
+  const loginRateLimits =
+    pgDb && rateLimitSecret
+      ? createPostgresLoginRateLimitDependencies(
+          { query: pgDb.queryLoginRateLimit.bind(pgDb) },
+          rateLimitSecret
+        )
+      : null;
   const service = new FocusBackendService(db, { emailDispatcher: options?.emailDispatcher });
   const bonusService = new BonusBackendService(db);
 
@@ -576,9 +586,33 @@ export function createFocusAppWithStore(
   });
 
   app.post('/api/auth/login', authRateLimiter, async (req: Request, res: Response, next: NextFunction) => {
+    const email = String(req.body?.email ?? '');
+    const clientIp = getClientIp(req);
     try {
+      if (pgDb && !loginRateLimits) {
+        throw new ApiHttpError(
+          503,
+          'AUTH_RATE_LIMIT_UNAVAILABLE',
+          'Sign-in is temporarily unavailable. Please try again.'
+        );
+      }
+      if (loginRateLimits) {
+        try {
+          await loginRateLimits.assertLoginAllowed(email, clientIp);
+        } catch (err) {
+          if (err instanceof RelationalLoginError && err.code === 'AUTH_RATE_LIMITED') {
+            throw new ApiHttpError(429, err.code, err.message);
+          }
+          throw new ApiHttpError(
+            503,
+            'AUTH_RATE_LIMIT_UNAVAILABLE',
+            'Sign-in is temporarily unavailable. Please try again.'
+          );
+        }
+      }
+
       const result = await service.login(
-        String(req.body?.email ?? ''),
+        email,
         String(req.body?.password ?? ''),
         {
           totpCode: typeof req.body?.totpCode === 'string' ? req.body.totpCode : undefined,
@@ -587,6 +621,19 @@ export function createFocusAppWithStore(
           rememberMe: Boolean(req.body?.rememberMe),
         }
       );
+
+      if (loginRateLimits) {
+        try {
+          await loginRateLimits.clearFailures(email);
+        } catch {
+          throw new ApiHttpError(
+            503,
+            'AUTH_RATE_LIMIT_UNAVAILABLE',
+            'Sign-in is temporarily unavailable. Please try again.'
+          );
+        }
+      }
+
       setSessionCookie(req, res, result.token, {
         rememberMe: result.rememberMe,
         maxAgeSeconds: result.cookieMaxAgeSeconds,
@@ -598,6 +645,26 @@ export function createFocusAppWithStore(
         expiresAt: result.expiresAt,
       });
     } catch (err) {
+      if (
+        loginRateLimits &&
+        err instanceof ApiHttpError &&
+        (err.code === 'INVALID_CREDENTIALS' || err.code === 'INVALID_MFA_CODE')
+      ) {
+        try {
+          await loginRateLimits.recordFailure(email, clientIp);
+        } catch (rateLimitError) {
+          if (rateLimitError instanceof RelationalLoginError && rateLimitError.code === 'AUTH_RATE_LIMITED') {
+            next(new ApiHttpError(429, rateLimitError.code, rateLimitError.message));
+            return;
+          }
+          next(new ApiHttpError(
+            503,
+            'AUTH_RATE_LIMIT_UNAVAILABLE',
+            'Sign-in is temporarily unavailable. Please try again.'
+          ));
+          return;
+        }
+      }
       next(err);
     }
   });
@@ -2602,6 +2669,12 @@ async function startServer() {
   } else {
     const dbPath = path.resolve(process.cwd(), 'data', 'focus-rewards-db.json');
     db = createJsonFileDatabase(dbPath, createInitialFocusDatabase);
+  }
+
+  if (isProd && pgDb && !process.env.AUTH_RATE_LIMIT_SECRET?.trim()) {
+    throw new Error(
+      'Production PostgreSQL deployments require AUTH_RATE_LIMIT_SECRET (at least 32 bytes) for durable login throttling.'
+    );
   }
 
   const app = createFocusAppWithStore(db);
