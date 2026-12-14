@@ -435,3 +435,14 @@ The adapter composes the existing database-authoritative login challenge and ses
 Extended `pgRelationalLogin.ts` with `createRelationalLoginCryptoDependencies()`. It reuses the existing application's password verifier, encrypted TOTP-secret decryption, RFC 6238 verifier (including last-used-step replay checks), recovery-code normalization, and constant-time opaque-hash comparison. It returns the matched TOTP step or matched recovery hash to the database session-mint RPC, which is responsible for atomically consuming/updating the one-time MFA state. No recovery code or TOTP replay marker is mutated in application memory.
 
 Added tests for valid/invalid passwords, TOTP step verification, and recovery-code matching. The integration remains isolated: lockout/rate-limit state, signed token issuance, workspace hydration, and the Express login route are not switched. The current workspace still comes from the JSONB snapshot service, so a relational session alone is not yet sufficient to safely replace the legacy login route. No production database, server, or deployment was accessed.
+
+
+### Stage 2B.9.12 — atomic relational MFA enforcement (Migration 017)
+
+A source audit found that the previous relational session-mint RPC accepted missing MFA proof for accounts with MFA enabled, did not enforce monotonic TOTP replay protection, and could silently accept an already-consumed recovery hash. Migration 017 replaces the existing `auth_create_login_session` body while preserving its signature, owner, and grants.
+
+The database now locks the authoritative user row before MFA checks; requires exactly one proof for MFA-enabled users; rejects MFA proof for accounts without MFA; accepts only a TOTP step within the current ±1 step window and strictly greater than the stored last-used step; and verifies that a recovery hash is currently present before consuming it. The locked row plus conditional update serializes concurrent login finalizations, so the same TOTP step or recovery hash cannot mint two sessions. The migration also rejects accounts still requiring password setup.
+
+Added disposable PostgreSQL 16 integration coverage for missing-proof bypass, fresh TOTP acceptance, TOTP replay, unknown recovery hash, successful one-time recovery-code consumption, and migration version 17. CI applies migrations 001–017, verifies the new SHA-256 checksum, runs the MFA SQL suite, and expects readiness to report migration version 17.
+
+The existing HTTP login route remains on the legacy JSONB session path. This migration changes the relational login primitive only; it does not enable relational login in production. No live database or deployment was accessed.
