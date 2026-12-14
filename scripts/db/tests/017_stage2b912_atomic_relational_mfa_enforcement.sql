@@ -26,7 +26,7 @@ SET LOCAL ROLE focus_migrator;
 SELECT public.auth_set_login_mint_key(convert_to(:'mint_secret', 'UTF8'), TRUE);
 COMMIT;
 
-CREATE OR REPLACE FUNCTION pg_temp.try_relational_login_mint(
+CREATE OR REPLACE FUNCTION public.ci_try_relational_login_mint(
   p_nonce TEXT,
   p_user_id TEXT,
   p_session_hash TEXT,
@@ -64,7 +64,7 @@ SELECT
 \gset missing_
 BEGIN;
 SET LOCAL ROLE focus_app_runtime;
-SELECT pg_temp.try_relational_login_mint(
+SELECT public.ci_try_relational_login_mint(
   :'missing_challenge_nonce', :'missing_user_id', :'missing_session_hash', :'missing_mint_mac', NULL, NULL
 ) AS accepted
 \gset missing_result_
@@ -92,7 +92,7 @@ SELECT
 \gset totp_
 BEGIN;
 SET LOCAL ROLE focus_app_runtime;
-SELECT pg_temp.try_relational_login_mint(
+SELECT public.ci_try_relational_login_mint(
   :'totp_challenge_nonce', :'totp_user_id', :'totp_session_hash', :'totp_mint_mac', :valid_totp_step, NULL
 ) AS accepted
 \gset totp_result_
@@ -124,7 +124,7 @@ SELECT
 \gset replay_totp_
 BEGIN;
 SET LOCAL ROLE focus_app_runtime;
-SELECT pg_temp.try_relational_login_mint(
+SELECT public.ci_try_relational_login_mint(
   :'replay_totp_challenge_nonce', :'replay_totp_user_id', :'replay_totp_session_hash',
   :'replay_totp_mint_mac', :valid_totp_step, NULL
 ) AS accepted
@@ -151,7 +151,7 @@ SELECT
 \gset bad_backup_
 BEGIN;
 SET LOCAL ROLE focus_app_runtime;
-SELECT pg_temp.try_relational_login_mint(
+SELECT public.ci_try_relational_login_mint(
   :'bad_backup_challenge_nonce', :'bad_backup_user_id', :'bad_backup_session_hash',
   :'bad_backup_mint_mac', NULL,
   'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
@@ -179,7 +179,7 @@ SELECT
 \gset good_backup_
 BEGIN;
 SET LOCAL ROLE focus_app_runtime;
-SELECT pg_temp.try_relational_login_mint(
+SELECT public.ci_try_relational_login_mint(
   :'good_backup_challenge_nonce', :'good_backup_user_id', :'good_backup_session_hash',
   :'good_backup_mint_mac', NULL, encode(public.digest(convert_to(:'backup_plain', 'UTF8'), 'sha256'), 'hex')
 ) AS accepted
@@ -214,6 +214,7 @@ DELETE FROM public.organizations WHERE id = 's2b912-mfa-org';
 DELETE FROM public._db_context_keys
 WHERE purpose = 'login_mint'
   AND secret = convert_to(:'mint_secret', 'UTF8');
+DROP FUNCTION public.ci_try_relational_login_mint(TEXT, TEXT, TEXT, TEXT, BIGINT, TEXT);
 COMMIT;
 
 \echo 'Stage 2B.9.12 PostgreSQL atomic MFA enforcement tests passed.'
