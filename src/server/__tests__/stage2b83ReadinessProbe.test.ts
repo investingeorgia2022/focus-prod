@@ -18,6 +18,12 @@ interface CatalogProbeRow {
   can_session_renew: boolean | null;
   has_relational_mfa_fn: boolean | null;
   can_relational_mfa: boolean | null;
+  has_login_rate_status_fn: boolean | null;
+  can_login_rate_status: boolean | null;
+  has_login_rate_failure_fn: boolean | null;
+  can_login_rate_failure: boolean | null;
+  has_login_rate_clear_fn: boolean | null;
+  can_login_rate_clear: boolean | null;
 }
 
 interface ReadinessMockOptions {
@@ -166,7 +172,7 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
     return { pgDb, queriesExecuted };
   }
 
-  it('A1. Positive: SQLSTATE 42501 triggers catalog fallback on runtime pool and returns migrationVersion: 18 when all 9 checks pass', async () => {
+  it('A1. Positive: SQLSTATE 42501 triggers catalog fallback on runtime pool and returns migrationVersion: 18 when all 15 checks pass', async () => {
     const { pgDb, queriesExecuted } = await openDbWithMock({
       schemaMigrationsError: makePgError('permission denied for table schema_migrations', '42501'),
       catalogRow: {
@@ -179,6 +185,12 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
         can_session_renew: true,
         has_relational_mfa_fn: true,
         can_relational_mfa: true,
+        has_login_rate_status_fn: true,
+        can_login_rate_status: true,
+        has_login_rate_failure_fn: true,
+        can_login_rate_failure: true,
+        has_login_rate_clear_fn: true,
+        can_login_rate_clear: true,
       },
     });
 
@@ -235,6 +247,12 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
       can_session_renew: true,
       has_relational_mfa_fn: true,
       can_relational_mfa: true,
+      has_login_rate_status_fn: true,
+      can_login_rate_status: true,
+      has_login_rate_failure_fn: true,
+      can_login_rate_failure: true,
+      has_login_rate_clear_fn: true,
+      can_login_rate_clear: true,
       },
     });
 
@@ -268,7 +286,7 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
     }
   });
 
-  it('B1. Negative: returns migrationVersion: null when any of the 9 catalog/privilege checks is false or null', async () => {
+  it('B1. Negative: returns migrationVersion: null when any of the 15 catalog/privilege checks is false or null', async () => {
     const baseTrue: CatalogProbeRow = {
       has_state_table: true,
       has_load_fn: true,
@@ -279,6 +297,12 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
       can_session_renew: true,
       has_relational_mfa_fn: true,
       can_relational_mfa: true,
+      has_login_rate_status_fn: true,
+      can_login_rate_status: true,
+      has_login_rate_failure_fn: true,
+      can_login_rate_failure: true,
+      has_login_rate_clear_fn: true,
+      can_login_rate_clear: true,
     };
 
     const failingCases: Array<{ label: string; row: CatalogProbeRow }> = [
@@ -291,6 +315,12 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
       { label: 'session renewal EXECUTE privilege missing', row: { ...baseTrue, can_session_renew: false } },
       { label: 'relational MFA function missing', row: { ...baseTrue, has_relational_mfa_fn: false } },
       { label: 'relational MFA EXECUTE privilege missing', row: { ...baseTrue, can_relational_mfa: false } },
+      { label: 'login rate status function missing', row: { ...baseTrue, has_login_rate_status_fn: false } },
+      { label: 'login rate status EXECUTE privilege missing', row: { ...baseTrue, can_login_rate_status: false } },
+      { label: 'login rate failure function missing', row: { ...baseTrue, has_login_rate_failure_fn: false } },
+      { label: 'login rate failure EXECUTE privilege missing', row: { ...baseTrue, can_login_rate_failure: false } },
+      { label: 'login rate clear function missing', row: { ...baseTrue, has_login_rate_clear_fn: false } },
+      { label: 'login rate clear EXECUTE privilege missing', row: { ...baseTrue, can_login_rate_clear: false } },
       { label: 'null catalog column', row: { ...baseTrue, can_save: null } },
     ];
 
@@ -363,6 +393,12 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
         can_session_renew: true,
         has_relational_mfa_fn: true,
         can_relational_mfa: true,
+        has_login_rate_status_fn: true,
+        can_login_rate_status: true,
+        has_login_rate_failure_fn: true,
+        can_login_rate_failure: true,
+        has_login_rate_clear_fn: true,
+        can_login_rate_clear: true,
         },
       });
       try {
