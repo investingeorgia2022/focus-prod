@@ -380,6 +380,46 @@ describe('Enterprise SaaS Onboarding, Access Codes, Role Transitions & Granular 
       const heliosToken = okBizRedeem.data.token;
       const heliosOrgId = okBizRedeem.data.workspace.organization.id;
 
+      // Organization-bound Business Owner invitations must ledger their welcome grant.
+      const boundInvite = await apiJson<{ code: string }>(
+        srv.baseUrl,
+        '/api/platform/business-invitations',
+        {
+          method: 'POST',
+          token: rootToken,
+          body: {
+            organizationId: heliosOrgId,
+            intendedEmail: 'second.owner@helios.io',
+            maxUses: 1,
+            expiresInDays: 7,
+          },
+        }
+      );
+      assert.equal(boundInvite.status, 201);
+      const boundOwner = await apiJson<{
+        token: string;
+        workspace: {
+          currentUser: { id: string; coinsBalance: number };
+          myLedger: Array<{ userId: string; entryType: string; source: string; amount: number; actorId: string }>;
+        };
+      }>(srv.baseUrl, '/api/auth/register-with-business-invite', {
+        method: 'POST',
+        body: {
+          codeOrToken: boundInvite.data.code,
+          ownerName: 'Second Owner',
+          email: 'second.owner@helios.io',
+          password: 'SecondOwnerPassword#2026!',
+        },
+      });
+      assert.equal(boundOwner.status, 201);
+      const boundOwnerWelcome = boundOwner.data.workspace.myLedger.filter((entry) => entry.source === 'welcome_bonus');
+      assert.equal(boundOwnerWelcome.length, 1);
+      assert.equal(boundOwnerWelcome[0].userId, boundOwner.data.workspace.currentUser.id);
+      assert.equal(boundOwnerWelcome[0].entryType, 'credit');
+      assert.equal(boundOwnerWelcome[0].amount, boundOwner.data.workspace.currentUser.coinsBalance);
+      const rootWorkspace = await apiJson<{ currentUser: { id: string } }>(srv.baseUrl, '/api/workspace', { token: rootToken });
+      assert.equal(boundOwnerWelcome[0].actorId, rootWorkspace.data.currentUser.id);
+
       // Invitation-created employee welcome grants must also be represented in the personal ledger.
       const invitedEmployee = await apiJson<{
         invitation: { token: string; userId: string };
