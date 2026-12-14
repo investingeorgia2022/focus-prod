@@ -327,3 +327,25 @@ Wiring the aggregate endpoint now would make it fail closed for current users (o
 Implement and test the narrow relational authentication/session lifecycle so login, renewal, and revocation create/update/revoke the same `user_sessions` records that `auth_init_session_context` validates. Preserve the signed HTTP token boundary: Express must verify the signature, pass only its verified `sid` to the PostgreSQL unit of work, and let PostgreSQL independently validate the persisted session, status, expiry, and tenant identity. Add end-to-end tests for login → relational session row → verified transaction → revocation/expiry denial before exposing the ROOT aggregate route.
 
 This is a deliberate security gate, not a production-ready endpoint. No HTTP route, production runtime, or live database was changed.
+
+
+## Stage 2B.9.7 — Relational authentication/session primitives
+
+### Implemented repository primitives
+
+Added `src/server/pgRelationalAuthSession.ts`:
+- `beginDatabaseLoginVerification(pool, email)` calls the database-owned, rate/identity-aware login challenge function and maps its authoritative identity result.
+- `createDatabaseSessionMint(...)` generates an opaque 256-bit session ID, stores only its SHA-256 hash as the database session token hash, and calculates the Migration 007 HMAC payload exactly as `nonce|user_id|organization_id|role|session_hash`.
+- `createDatabaseLoginSession(...)` calls the single-use challenge finalizer using parameterized SQL and verifies the returned user/org/role matches the login challenge identity.
+- `revokeDatabaseLoginSession(...)` delegates revocation to the database function; it never updates `user_sessions` directly.
+- Unit tests cover mint compatibility, weak-secret rejection, challenge mapping, session identity mismatch, parameterization, and revocation.
+
+Added `AUTH_DB_MINT_SECRET` to `.env.example`. The secret must be at least 32 bytes and must match the separately provisioned PostgreSQL `login_mint` key. It must be supplied through the deployment secret manager, never committed.
+
+### Important integration gate
+
+These are tested repository primitives, **not yet the active HTTP login path**. The current login implementation still verifies credentials/MFA and issues its session through the JSONB snapshot store. Before switching the live login flow, the deployment must provision the same `AUTH_DB_MINT_SECRET` into the Node runtime and into PostgreSQL via the restricted `auth_set_login_mint_key(BYTEA, BOOLEAN)` function using the migration/admin procedure. The app must not attempt to rotate or read the database key at normal startup.
+
+The next integration change must route the existing password/MFA-verified login through the DB challenge/finalizer, then sign the returned raw session ID into the existing HTTP token format. Renewal and logout must also use the relational session record. Do not remove legacy session handling until login, MFA recovery, renewal, logout, invitation acceptance, bootstrap, and dev-preview paths have explicit parity decisions and end-to-end tests.
+
+No credentials or live database were accessed. No production session was changed.
