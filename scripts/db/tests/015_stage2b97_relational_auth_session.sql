@@ -71,10 +71,20 @@ COMMIT;
 
 -- Force the test session outside the one-hour renewal throttle.
 BEGIN;
-SET LOCAL ROLE focus_migrator;
-UPDATE public.user_sessions
-SET renewed_at = NOW() - INTERVAL '2 hours'
-WHERE session_hash = :'session_hash';
+DO $setup$
+DECLARE v_updated INTEGER;
+BEGIN
+  UPDATE public.user_sessions
+  SET renewed_at = NOW() - INTERVAL '2 hours'
+  WHERE session_hash = encode(
+    public.digest(convert_to('s2b97-opaque-session-id-12345678901234567890', 'UTF8'), 'sha256'),
+    'hex'
+  );
+  GET DIAGNOSTICS v_updated = ROW_COUNT;
+  IF v_updated <> 1 THEN
+    RAISE EXCEPTION 'S2B9.9 fixture setup expected one session row, updated %', v_updated;
+  END IF;
+END $setup$;
 COMMIT;
 
 -- Reinitialize the verified claim and renew on that exact transaction/client.
