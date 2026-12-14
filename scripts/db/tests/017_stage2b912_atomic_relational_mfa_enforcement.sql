@@ -194,7 +194,7 @@ COMMIT;
 \endif
 
 -- The consumed backup hash must no longer be present.
-DO $
+DO $mfa_check$
 BEGIN
   IF EXISTS (
     SELECT 1 FROM public.users
@@ -203,7 +203,7 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'MFA backup hash was not consumed';
   END IF;
-END $;
+END $mfa_check$;
 
 -- A later challenge cannot reuse the consumed recovery hash.
 BEGIN;
