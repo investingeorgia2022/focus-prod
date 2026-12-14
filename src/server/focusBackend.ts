@@ -11863,6 +11863,19 @@ export class FocusBackendService {
         createdAt: now,
       });
 
+      appendLedger(db, {
+        organizationId: org.id,
+        domain: org.domain,
+        userId: adminUserId,
+        userName: adminName,
+        entryType: 'credit',
+        source: 'welcome_bonus',
+        amount: 100,
+        reason: 'Initial organization administrator welcome grant',
+        actorId: actor.id,
+        actorName: actor.displayName,
+      });
+
       let invitation: { userId: string; email: string; token: string; expiresAt: string } | undefined;
       if (!hasExplicitPassword) {
         const rawInviteToken = generateOpaqueToken(24);
@@ -17969,6 +17982,20 @@ export class FocusBackendService {
           createdAt: nowIso,
         };
         db.users.push(ownerUser);
+
+        const inviteCreator = db.users.find((u) => u.id === inv.createdById);
+        appendLedger(db, {
+          organizationId: boundOrg.id,
+          domain: 'work',
+          userId: ownerUser.id,
+          userName: ownerUser.displayName,
+          entryType: 'credit',
+          source: 'welcome_bonus',
+          amount: ownerUser.coinsBalance,
+          reason: 'Business Owner welcome grant via organization-bound invitation',
+          actorId: inviteCreator?.id ?? ownerUser.id,
+          actorName: inviteCreator?.displayName ?? ownerUser.displayName,
+        });
 
         boundOrg.adminName = ownerUser.displayName;
         boundOrg.adminEmail = ownerUser.email;
