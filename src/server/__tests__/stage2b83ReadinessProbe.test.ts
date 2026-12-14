@@ -211,7 +211,7 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
     }
   });
 
-  it('A2. Positive HTTP: GET /api/health/ready returns 200 with migrationVersion: 16 and hides DB details under focus_app_service 42501', async () => {
+  it('A2. Positive HTTP: GET /api/health/ready returns 200 with migrationVersion: 17 and hides DB details under focus_app_service 42501', async () => {
     process.env.NODE_ENV = 'production';
     process.env.AUTH_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
 
@@ -377,7 +377,7 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
     try {
       const health = await pgDb.ping();
       assert.equal(health.ok, true);
-      assert.equal(health.migrationVersion, 16);
+      assert.equal(health.migrationVersion, 17);
       const fallbackQueries = queriesExecuted.filter((q) =>
         q.includes('public.focus_runtime_state')
       );
