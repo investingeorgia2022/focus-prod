@@ -27,7 +27,8 @@ export type RelationalLoginErrorCode =
   | 'ORGANIZATION_ACCESS_BLOCKED'
   | 'EMAIL_VERIFICATION_REQUIRED'
   | 'MFA_REQUIRED'
-  | 'INVALID_MFA_CODE';
+  | 'INVALID_MFA_CODE'
+  | 'AUTH_RATE_LIMITED';
 
 export class RelationalLoginError extends Error {
   readonly code: RelationalLoginErrorCode;
@@ -53,8 +54,8 @@ export interface RelationalLoginDependencies {
     challenge: DatabaseLoginChallenge,
     input: { totpCode?: string; recoveryCode?: string },
   ): RelationalMfaVerification | Promise<RelationalMfaVerification>;
-  assertLoginAllowed?(normalizedEmail: string): void | Promise<void>;
-  recordFailure?(normalizedEmail: string): void | Promise<void>;
+  assertLoginAllowed?(normalizedEmail: string, clientIp?: string): void | Promise<void>;
+  recordFailure?(normalizedEmail: string, clientIp?: string): void | Promise<void>;
   clearFailures?(normalizedEmail: string): void | Promise<void>;
   now?: () => Date;
 }
@@ -73,6 +74,7 @@ export async function authenticateWithRelationalDatabase(
     totpCode?: string;
     recoveryCode?: string;
     mintSecret: string | Buffer;
+    clientIp?: string;
   },
   dependencies: RelationalLoginDependencies,
 ): Promise<{
@@ -92,11 +94,11 @@ export async function authenticateWithRelationalDatabase(
   if (!email || !input.password || !input.mintSecret) {
     throw new RelationalLoginError('INVALID_INPUT', 'Email and password are required.', 400);
   }
-  await dependencies.assertLoginAllowed?.(email);
+  await dependencies.assertLoginAllowed?.(email, input.clientIp);
 
   const challenge = await beginDatabaseLoginVerification(pool, email);
   if (!challenge) {
-    await dependencies.recordFailure?.(email);
+    await dependencies.recordFailure?.(email, input.clientIp);
     throw new RelationalLoginError('INVALID_CREDENTIALS', 'Invalid email or password.', 401);
   }
   if (!['school', 'work', 'platform'].includes(challenge.domain)) {
