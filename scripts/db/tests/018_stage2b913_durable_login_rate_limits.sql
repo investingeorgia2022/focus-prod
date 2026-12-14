@@ -101,4 +101,8 @@ $;
 RESET ROLE;
 
 DELETE FROM public.auth_login_rate_limits
-WHERE fingerprint_hash IN (repeat('a', 64), repeat('b', 64), repeat('c', 64)) OR fingerprint_hash IN (lpad(to_hex(1), 64, '0'), lpad(to_hex(2), 64, '0'), lpad(to_hex(3), 64, '0'), lpad(to_hex(4), 64, '0'), lpad(to_hex(5), 64, '0'), lpad(to_hex(6), 64, '0'), lpad(to_hex(7), 64, '0'), lpad(to_hex(8), 64, '0'), lpad(to_hex(9), 64, '0'), lpad(to_hex(10), 64, '0'), lpad(to_hex(11), 64, '0'), lpad(to_hex(12), 64, '0'), lpad(to_hex(13), 64, '0'), lpad(to_hex(14), 64, '0'), lpad(to_hex(15), 64, '0'), lpad(to_hex(16), 64, '0'), lpad(to_hex(17), 64, '0'), lpad(to_hex(18), 64, '0'), lpad(to_hex(19), 64, '0'), lpad(to_hex(20), 64, '0'), lpad(to_hex(21), 64, '0'), lpad(to_hex(22), 64, '0'), lpad(to_hex(23), 64, '0'), lpad(to_hex(24), 64, '0'), lpad(to_hex(25), 64, '0'), lpad(to_hex(26), 64, '0'), lpad(to_hex(27), 64, '0'), lpad(to_hex(28), 64, '0'), lpad(to_hex(29), 64, '0'), lpad(to_hex(30), 64, '0'));
+WHERE fingerprint_hash IN (repeat('a', 64), repeat('b', 64), repeat('c', 64))
+   OR fingerprint_hash IN (
+     SELECT lpad(to_hex(n), 64, '0')
+     FROM generate_series(1, 30) AS n
+   );
