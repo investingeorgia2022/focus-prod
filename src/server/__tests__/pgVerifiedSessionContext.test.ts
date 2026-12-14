@@ -42,8 +42,8 @@ const validIdentity = {
 describe('Stage 2B.9.4 — verified PostgreSQL session transaction helper', () => {
   it('initializes the verified claim and executes tenant work on one client before COMMIT', async () => {
     const fixture = createPool([validIdentity]);
-    const token = 'opaque-session-token-value';
-    const result = await withVerifiedSessionTransaction(fixture.pool, token, async (client, identity) => {
+    const sessionId = 'opaque-session-id-value';
+    const result = await withVerifiedSessionTransaction(fixture.pool, sessionId, async (client, identity) => {
       assert.equal(identity.userId, 'user-1');
       assert.equal(identity.organizationId, 'org-1');
       assert.equal(identity.role, 'employee');
@@ -58,7 +58,7 @@ describe('Stage 2B.9.4 — verified PostgreSQL session transaction helper', () =
       'SELECT 1',
       'COMMIT',
     ]);
-    assert.deepEqual(fixture.calls[1]?.values, [token]);
+    assert.deepEqual(fixture.calls[1]?.values, [sessionId]);
     assert.equal(fixture.releases, 1);
     assert.equal(fixture.releasedWith, false);
   });
@@ -66,7 +66,7 @@ describe('Stage 2B.9.4 — verified PostgreSQL session transaction helper', () =
   it('rolls back and releases when the database returns no verified identity', async () => {
     const fixture = createPool([]);
     await assert.rejects(
-      withVerifiedSessionTransaction(fixture.pool, 'opaque-session-token-value', async () => 'must-not-run'),
+      withVerifiedSessionTransaction(fixture.pool, 'opaque-session-id-value', async () => 'must-not-run'),
       /exactly one verified session identity/,
     );
     assert.deepEqual(fixture.calls.map((call) => call.sql), [
@@ -80,7 +80,7 @@ describe('Stage 2B.9.4 — verified PostgreSQL session transaction helper', () =
   it('rolls back when tenant work fails and never commits', async () => {
     const fixture = createPool([validIdentity]);
     await assert.rejects(
-      withVerifiedSessionTransaction(fixture.pool, 'opaque-session-token-value', async () => {
+      withVerifiedSessionTransaction(fixture.pool, 'opaque-session-id-value', async () => {
         throw new Error('expected failure');
       }),
       /expected failure/,
@@ -94,7 +94,7 @@ describe('Stage 2B.9.4 — verified PostgreSQL session transaction helper', () =
     const fixture = createPool([validIdentity]);
     await assert.rejects(
       withVerifiedSessionTransaction(fixture.pool, 'short', async () => 'must-not-run'),
-      /valid session token/,
+      /valid session ID/,
     );
     assert.equal(fixture.calls.length, 0);
     assert.equal(fixture.releases, 0);
@@ -116,7 +116,7 @@ describe('Stage 2B.9.4 — verified PostgreSQL session transaction helper', () =
     const pool: VerifiedContextPool = { async connect() { return client; } };
 
     await assert.rejects(
-      withVerifiedSessionTransaction(pool, 'opaque-session-token-value', async () => 'must-not-run'),
+      withVerifiedSessionTransaction(pool, 'opaque-session-id-value', async () => 'must-not-run'),
       /exactly one verified session identity/,
     );
     assert.equal(releases, 1);
