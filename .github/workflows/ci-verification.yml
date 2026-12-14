@@ -80,6 +80,7 @@ jobs:
           PG_APP_PW="$(openssl rand -hex 24)"
           PG_WEBHOOK_PW="$(openssl rand -hex 24)"
           CI_SESSION_SECRET="$(openssl rand -hex 32)"
+          CI_RATE_LIMIT_SECRET="$(openssl rand -hex 32)"
           CI_ROOT_PW="CiRoot#$(openssl rand -hex 12)!"
           CI_OWNER_PW="CiOwner#$(openssl rand -hex 12)!"
 
@@ -89,6 +90,7 @@ jobs:
             "$PG_APP_PW" \
             "$PG_WEBHOOK_PW" \
             "$CI_SESSION_SECRET" \
+            "$CI_RATE_LIMIT_SECRET" \
             "$CI_ROOT_PW" \
             "$CI_OWNER_PW"; do
             echo "::add-mask::${secret_val}"
@@ -100,6 +102,7 @@ jobs:
             echo "PG_APP_PW=${PG_APP_PW}"
             echo "PG_WEBHOOK_PW=${PG_WEBHOOK_PW}"
             echo "CI_SESSION_SECRET=${CI_SESSION_SECRET}"
+            echo "CI_RATE_LIMIT_SECRET=${CI_RATE_LIMIT_SECRET}"
             echo "CI_ROOT_PW=${CI_ROOT_PW}"
             echo "CI_OWNER_PW=${CI_OWNER_PW}"
             echo "DATABASE_URL_ADMIN=postgresql://postgres:${PG_SUPER_PW}@127.0.0.1:${PG_PORT}/${FOCUS_TEST_DB_NAME}"
@@ -218,7 +221,7 @@ jobs:
             -e ALLOW_CUSTOM_ROOT_BOOTSTRAP_EMAIL=true \
             -e ROOT_PLATFORM_OWNER_EMAIL=ci-root@focus-ci.local \
             -e "AUTH_SESSION_SECRET=${CI_SESSION_SECRET}" \
-            -e "AUTH_RATE_LIMIT_SECRET=${CI_SESSION_SECRET}" \
+            -e "AUTH_RATE_LIMIT_SECRET=${CI_RATE_LIMIT_SECRET}" \
             -e "DATABASE_URL=${DATABASE_URL_APP}" \
             "${CI_IMAGE_TAG}"
 
@@ -254,7 +257,7 @@ jobs:
             -e ALLOW_CUSTOM_ROOT_BOOTSTRAP_EMAIL=true \
             -e ROOT_PLATFORM_OWNER_EMAIL=ci-root@focus-ci.local \
             -e "AUTH_SESSION_SECRET=${CI_SESSION_SECRET}" \
-            -e "AUTH_RATE_LIMIT_SECRET=${CI_SESSION_SECRET}" \
+            -e "AUTH_RATE_LIMIT_SECRET=${CI_RATE_LIMIT_SECRET}" \
             -e "DATABASE_URL=${DATABASE_URL_APP}" \
             "${CI_IMAGE_TAG}"
 
