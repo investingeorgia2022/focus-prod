@@ -238,11 +238,11 @@ describe('Stage 2B.2 & Stage 2B.2.2 — Concurrency, Webhook Integrity, Migratio
       'Runner B must acquire advisory lock before reading schema_migrations'
     );
 
-    // Runner A applies 10..17; Runner B waits on advisory lock and skips 1..17 cleanly
-    assert.deepEqual(resA.applied, [10, 11, 12, 13, 14, 15, 16, 17]);
+    // Runner A applies 10..18; Runner B waits on advisory lock and skips 1..18 cleanly
+    assert.deepEqual(resA.applied, [10, 11, 12, 13, 14, 15, 16, 17, 18]);
     assert.deepEqual(resA.skipped, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
     assert.deepEqual(resB.applied, []);
-    assert.deepEqual(resB.skipped, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]);
+    assert.deepEqual(resB.skipped, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
 
     assert.equal(cluster.executionCounts.get(10), 1);
     assert.equal(cluster.executionCounts.get(11), 1);
@@ -283,7 +283,7 @@ describe('Stage 2B.2 & Stage 2B.2.2 — Concurrency, Webhook Integrity, Migratio
       migrationsDir: MIGRATIONS_DIR,
       log: () => true,
     });
-    assert.deepEqual(retryRes.applied, [12, 13, 14, 15, 16, 17]);
+    assert.deepEqual(retryRes.applied, [12, 13, 14, 15, 16, 17, 18]);
     assert.deepEqual(retryRes.skipped, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
   });
 
@@ -405,7 +405,7 @@ describe('Stage 2B.2 & Stage 2B.2.2 — Concurrency, Webhook Integrity, Migratio
 
   it('05. Static AST/function-body audit of Migration 011 and Migration 012 confirms all P0/P1 remediations', () => {
     const fullPlan = buildMigrationExecutionPlan(MIGRATIONS_DIR);
-    assert.equal(fullPlan.length, 17);
+    assert.equal(fullPlan.length, 18);
 
     const sql012 = fs.readFileSync(
       path.join(MIGRATIONS_DIR, '012_stage2b2_remediation_hardening.sql'),
