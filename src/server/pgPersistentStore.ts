@@ -760,7 +760,7 @@ export async function createPostgresFocusDatabase<TState>(params: {
         migrationVersion = verRes.rows[0]?.max_ver ?? null;
       } catch (migErr) {
         // Runtime roles (e.g. focus_app_service) intentionally lack schema_migrations SELECT privilege (SQLSTATE 42501).
-        // Only on 42501, probe PostgreSQL system catalogs using the same runtime pool to verify Migration 016 artifacts.
+        // Only on 42501, probe PostgreSQL system catalogs using the same runtime pool to verify Migration 017 artifacts.
         const sqlState =
           migErr && typeof migErr === 'object' && 'code' in migErr
             ? String((migErr as { code?: unknown }).code ?? '')
@@ -775,12 +775,15 @@ export async function createPostgresFocusDatabase<TState>(params: {
               can_save: boolean | null;
               has_session_renewal_fn: boolean | null;
               can_session_renew: boolean | null;
+              has_relational_mfa_fn: boolean | null;
+              can_relational_mfa: boolean | null;
             }>(
               `SELECT
                  (to_regclass('public.focus_runtime_state') IS NOT NULL) AS has_state_table,
                  (to_regprocedure('public.runtime_app_state_load(text)') IS NOT NULL) AS has_load_fn,
                  (to_regprocedure('public.runtime_app_state_save(text, bigint, jsonb)') IS NOT NULL) AS has_save_fn,
                  (to_regprocedure('public.auth_renew_own_session()') IS NOT NULL) AS has_session_renewal_fn,
+                 (to_regprocedure('public.auth_create_login_session(text, text, text, text, boolean, timestamp with time zone, timestamp with time zone, bigint, text)') IS NOT NULL) AS has_relational_mfa_fn,
                  CASE
                    WHEN to_regprocedure('public.runtime_app_state_load(text)') IS NOT NULL
                    THEN has_function_privilege(current_user, 'public.runtime_app_state_load(text)', 'EXECUTE')
@@ -813,7 +816,7 @@ export async function createPostgresFocusDatabase<TState>(params: {
             migrationVersion = null;
           }
         } else {
-          // Do not interpret unrelated database errors as proof that Migration 016 exists.
+          // Do not interpret unrelated database errors as proof that Migration 017 exists.
           migrationVersion = null;
         }
       }
