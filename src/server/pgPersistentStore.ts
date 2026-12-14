@@ -773,6 +773,8 @@ export async function createPostgresFocusDatabase<TState>(params: {
               has_save_fn: boolean | null;
               can_load: boolean | null;
               can_save: boolean | null;
+              has_session_renewal_fn: boolean | null;
+              can_session_renew: boolean | null;
             }>(
               `SELECT
                  (to_regclass('public.focus_runtime_state') IS NOT NULL) AS has_state_table,
@@ -787,7 +789,12 @@ export async function createPostgresFocusDatabase<TState>(params: {
                    WHEN to_regprocedure('public.runtime_app_state_save(text, bigint, jsonb)') IS NOT NULL
                    THEN has_function_privilege(current_user, 'public.runtime_app_state_save(text, bigint, jsonb)', 'EXECUTE')
                    ELSE FALSE
-                 END AS can_save`
+                 END AS can_save,
+                  CASE
+                    WHEN to_regprocedure('public.auth_renew_own_session()') IS NOT NULL
+                    THEN has_function_privilege(current_user, 'public.auth_renew_own_session()', 'EXECUTE')
+                    ELSE FALSE
+                  END AS can_session_renew`
             );
             const row = catRes.rows[0];
             migrationVersion =
@@ -803,7 +810,7 @@ export async function createPostgresFocusDatabase<TState>(params: {
             migrationVersion = null;
           }
         } else {
-          // Do not interpret unrelated database errors as proof that Migration 015 exists.
+          // Do not interpret unrelated database errors as proof that Migration 016 exists.
           migrationVersion = null;
         }
       }
