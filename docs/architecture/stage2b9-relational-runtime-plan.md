@@ -231,3 +231,30 @@ For unauthenticated login, registration, webhook, maintenance, and platform boot
 ### Conclusion
 
 The verified-claim database security design is present in migration source, but its integration into the inspected Node request path is not demonstrated. Therefore relational runtime work must begin with the transaction-scoped identity adapter and tests, not with direct SQL repositories or arbitrary `set_config` calls.
+
+## Stage 2B.9.4 — Transaction Context Adapter and HTTP Integration Gate
+
+### Verified findings from the current server path
+
+- `server.ts` extracts the raw session token from the Bearer header or `focus_session` cookie in `extractRequestToken()`.
+- `requireAuth()` currently validates the signed application token with `verifyAuthToken()`, populates `req.auth`, and calls `service.assertSessionPermitted()`.
+- PostgreSQL is initialized in `startServer()` through `createPostgresFocusDatabase()`; the store exposes the existing synchronous snapshot interface used by the backend.
+- Migration 007's `auth_init_session_context(TEXT)` returns exactly one row with user, organization, effective role, domain, and step-up timestamp after validating the hashed raw session token. It binds its verified claim to the current PostgreSQL backend PID and transaction ID.
+- Migration 007 grants execution of this function to `focus_app_runtime` through the existing runtime-function grant block.
+
+### Why the adapter is not yet wired into `requireAuth()`
+
+The RLS claim is valid only on the same PostgreSQL connection and transaction that executes protected SQL. Calling the initializer from Express middleware on a separate pooled connection, then continuing to use the current snapshot store, would not protect the store's later SQL. It would create a false sense of tenant isolation. The current store's synchronous `read/update/transact` API also cannot transparently await a per-request PostgreSQL transaction.
+
+### Implemented isolated primitive
+
+`src/server/pgVerifiedSessionContext.ts` checks out one client, begins a transaction, calls `auth_init_session_context($1)`, validates the returned identity, invokes the caller with that same client, and commits or rolls back. It never logs or returns the raw session token. Unit tests cover transaction ordering, empty identity, callback failure, malformed token, and discarding a client after rollback failure.
+
+### Required next integration sequence
+
+1. Add a request-scoped async database unit-of-work abstraction that owns the checked-out client and verified identity.
+2. Move one narrow repository slice to SQL executed through that unit of work; do not route protected SQL through the legacy snapshot connection.
+3. Add PostgreSQL 16 integration tests using the least-privilege `focus_app_runtime` role for valid/revoked sessions, forged GUC rejection, cross-tenant denial, root denial to employee operational rows, and context invalidation after transaction completion.
+4. Only after the slice passes parity and RLS tests, expand to the next domain. Keep Migration 015 JSONB state available for rollback until all migrated slices have verified parity.
+
+No HTTP route or production runtime was changed in this stage.
