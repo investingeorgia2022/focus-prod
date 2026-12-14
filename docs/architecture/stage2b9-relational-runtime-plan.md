@@ -416,3 +416,6 @@ The renewal function and repository adapter are implemented but are **not yet wi
 ### 2B.9.9 verification follow-up
 
 The first PostgreSQL 16 execution exposed a malformed dollar-quote delimiter in the new SQL integration test (the migration itself applied successfully under the least-privilege migration pattern). The test block now uses an explicit `$renew$` delimiter. The migration also derives the effective role with `COALESCE(NULLIF(user_sessions.role, ''), users.role)`, matching `auth_init_session_context` so ROOT sessions retain the stricter 7-day sliding / 14-day absolute policy even when the session role is inherited from the user record. The migration checksum was updated. These corrections require a fresh full CI run before acceptance.
+
+
+The corrected PostgreSQL 16 Stage 2B.9.9 integration test now passes, and the live HTTP PostgreSQL integration suite also passes with migration 016. The subsequent Docker runtime check exposed one final stale assertion in `scripts/ci/verify-docker-runtime.mjs` (expected migrationVersion 15); it has been updated to 16. A fresh end-to-end CI run is required to verify the final branch head.
