@@ -104,5 +104,5 @@ DELETE FROM public.auth_login_rate_limits
 WHERE fingerprint_hash IN (repeat('a', 64), repeat('b', 64), repeat('c', 64))
    OR fingerprint_hash IN (
      SELECT lpad(to_hex(n), 64, '0')
-     FROM generate_series(1, 30) AS n
+     FROM generate_series(1, 30) AS nums(n)
    );
