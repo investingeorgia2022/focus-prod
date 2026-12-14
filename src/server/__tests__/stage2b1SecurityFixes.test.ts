@@ -116,7 +116,7 @@ describe('Stage 2B.1 — Security, Migration 009 Wrapper & Webhook Intent Bindin
 
   it('02. Migration runner builds atomic 009 wrapper keeping FORCE RLS enabled and rejects nested transaction boundaries', () => {
     const discovered = discoverMigrationFiles(MIGRATIONS_DIR);
-    assert.equal(discovered.length, 16);
+    assert.equal(discovered.length, 17);
     assert.equal(discovered[8]?.version, 9);
     assert.equal(discovered[8]?.requires009TemporaryPolicyWrapper, true);
     assert.equal(discovered[9]?.version, 10);
@@ -130,7 +130,7 @@ describe('Stage 2B.1 — Security, Migration 009 Wrapper & Webhook Intent Bindin
     assert.equal(discovered[13]?.version, 14);
     assert.equal(discovered[13]?.requires009TemporaryPolicyWrapper, false);
     assert.equal(discovered[14]?.version, 15);
-    assert.equal(discovered[15]?.version, 16);
+    assert.equal(discovered[16]?.version, 17);
     assert.equal(discovered[14]?.requires009TemporaryPolicyWrapper, false);
 
     const raw009 = fs.readFileSync(
@@ -177,14 +177,14 @@ describe('Stage 2B.1 — Security, Migration 009 Wrapper & Webhook Intent Bindin
       /forbidden nested top-level transaction control/i
     );
 
-    // Full execution plan covers 001..016 deterministically without DB connection (and --target=10 slices 001..010)
+    // Full execution plan covers 001..017 deterministically without DB connection (and --target=10 slices 001..010)
     const planUpTo10 = buildMigrationExecutionPlan(MIGRATIONS_DIR, 10);
     assert.equal(planUpTo10.length, 10);
     const fullPlan = buildMigrationExecutionPlan(MIGRATIONS_DIR);
-    assert.equal(fullPlan.length, 16);
+    assert.equal(fullPlan.length, 17);
     assert.deepEqual(
       fullPlan.map((m) => m.version),
-      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
     );
     assert.ok(fullPlan.every((m) => m.executableSql.includes('pg_advisory_xact_lock')));
   });
