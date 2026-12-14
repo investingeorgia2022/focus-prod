@@ -115,7 +115,7 @@ export async function authenticateWithRelationalDatabase(
 
   const passwordMatches = await dependencies.verifyPassword(input.password, challenge.passwordHash);
   if (!passwordMatches) {
-    await dependencies.recordFailure?.(email);
+    await dependencies.recordFailure?.(email, input.clientIp);
     throw new RelationalLoginError('INVALID_CREDENTIALS', 'Invalid email or password.', 401);
   }
   if (challenge.status === 'suspended') {
@@ -149,7 +149,7 @@ export async function authenticateWithRelationalDatabase(
     }
     mfa = await dependencies.verifyMfa(challenge, { totpCode, recoveryCode });
     if (!mfa.valid) {
-      await dependencies.recordFailure?.(email);
+      await dependencies.recordFailure?.(email, input.clientIp);
       throw new RelationalLoginError(
         'INVALID_MFA_CODE',
         'Invalid or already-used multi-factor authentication code.',
