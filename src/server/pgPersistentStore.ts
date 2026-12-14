@@ -804,8 +804,10 @@ export async function createPostgresFocusDatabase<TState>(params: {
               row.has_load_fn === true &&
               row.has_save_fn === true &&
               row.can_load === true &&
-              row.can_save === true
-                ? 15
+              row.can_save === true &&
+               row.has_session_renewal_fn === true &&
+               row.can_session_renew === true
+                 ? 16
                 : null;
           } catch {
             migrationVersion = null;
