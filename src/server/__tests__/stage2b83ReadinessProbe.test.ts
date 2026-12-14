@@ -14,6 +14,8 @@ interface CatalogProbeRow {
   has_save_fn: boolean | null;
   can_load: boolean | null;
   can_save: boolean | null;
+  has_session_renewal_fn: boolean | null;
+  can_session_renew: boolean | null;
 }
 
 interface ReadinessMockOptions {
@@ -76,6 +78,8 @@ function createReadinessMockPool(opts: ReadinessMockOptions) {
             has_save_fn: true,
             can_load: true,
             can_save: true,
+            has_session_renewal_fn: true,
+            can_session_renew: true,
           },
         ],
         rowCount: 1,
@@ -158,7 +162,7 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
     return { pgDb, queriesExecuted };
   }
 
-  it('A1. Positive: SQLSTATE 42501 triggers catalog fallback on runtime pool and returns migrationVersion: 16 when all 5 checks pass', async () => {
+  it('A1. Positive: SQLSTATE 42501 triggers catalog fallback on runtime pool and returns migrationVersion: 16 when all 7 checks pass', async () => {
     const { pgDb, queriesExecuted } = await openDbWithMock({
       schemaMigrationsError: makePgError('permission denied for table schema_migrations', '42501'),
       catalogRow: {
@@ -167,6 +171,8 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
         has_save_fn: true,
         can_load: true,
         can_save: true,
+        has_session_renewal_fn: true,
+        can_session_renew: true,
       },
     });
 
@@ -195,6 +201,10 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
       assert.match(
         fallbackQueries[0]!,
         /has_function_privilege\(current_user, 'public\.runtime_app_state_save\(text, bigint, jsonb\)', 'EXECUTE'\)/
+      );
+      assert.match(
+        fallbackQueries[0]!,
+        /has_function_privilege\(current_user, 'public\.auth_renew_own_session\(\)', 'EXECUTE'\)/
       );
     } finally {
       await pgDb.close();
@@ -246,13 +256,15 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
     }
   });
 
-  it('B1. Negative: returns migrationVersion: null when any of the 5 catalog/privilege checks is false or null', async () => {
+  it('B1. Negative: returns migrationVersion: null when any of the 7 catalog/privilege checks is false or null', async () => {
     const baseTrue: CatalogProbeRow = {
       has_state_table: true,
       has_load_fn: true,
       has_save_fn: true,
       can_load: true,
       can_save: true,
+      has_session_renewal_fn: true,
+      can_session_renew: true,
     };
 
     const failingCases: Array<{ label: string; row: CatalogProbeRow }> = [
@@ -261,6 +273,8 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
       { label: 'save function missing', row: { ...baseTrue, has_save_fn: false } },
       { label: 'load EXECUTE privilege missing', row: { ...baseTrue, can_load: false } },
       { label: 'save EXECUTE privilege missing', row: { ...baseTrue, can_save: false } },
+      { label: 'session renewal function missing', row: { ...baseTrue, has_session_renewal_fn: false } },
+      { label: 'session renewal EXECUTE privilege missing', row: { ...baseTrue, can_session_renew: false } },
       { label: 'null catalog column', row: { ...baseTrue, can_save: null } },
     ];
 
