@@ -4,6 +4,13 @@ import {
   authenticateWithRelationalDatabase,
   RelationalLoginError,
 } from '../pgRelationalLogin.ts';
+import { createRelationalLoginCryptoDependencies } from '../pgRelationalLogin.ts';
+import {
+  encryptOpaqueSecret,
+  generateTotpCode,
+  hashOpaqueSecret,
+  hashPassword,
+} from '../authCrypto.ts';
 
 const SECRET = '0123456789abcdef0123456789abcdef';
 const NONCE = '0123456789abcdef0123456789abcdef';
@@ -157,15 +164,6 @@ test('invited, suspended, blocked and unverified users fail closed before sessio
   }
 });
 
-import {
-  createRelationalLoginCryptoDependencies,
-} from '../pgRelationalLogin.ts';
-import {
-  encryptOpaqueSecret,
-  generateTotpCode,
-  hashOpaqueSecret,
-  hashPassword,
-} from '../authCrypto.ts';
 
 test('relational crypto adapter reuses production password verification', async () => {
   const crypto = createRelationalLoginCryptoDependencies();
