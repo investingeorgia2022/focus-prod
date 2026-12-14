@@ -22,13 +22,14 @@ export type RelationalLoginErrorCode =
   | 'INVALID_MFA_CODE';
 
 export class RelationalLoginError extends Error {
-  constructor(
-    readonly code: RelationalLoginErrorCode,
-    message: string,
-    readonly status: number,
-  ) {
+  readonly code: RelationalLoginErrorCode;
+  readonly status: number;
+
+  constructor(code: RelationalLoginErrorCode, message: string, status: number) {
     super(message);
     this.name = 'RelationalLoginError';
+    this.code = code;
+    this.status = status;
   }
 }
 
