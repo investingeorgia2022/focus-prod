@@ -1,3 +1,4 @@
+import { signAuthToken } from './authCrypto.ts';
 import {
   decryptOpaqueSecret,
   normalizeAccessCode,
@@ -85,6 +86,7 @@ export async function authenticateWithRelationalDatabase(
   absoluteExpiresAt: string;
   rawSessionId: string;
   sessionRowId: string;
+  token: string;
 }> {
   const email = input.email.trim().toLowerCase();
   if (!email || !input.password || !input.mintSecret) {
@@ -191,6 +193,13 @@ export async function authenticateWithRelationalDatabase(
     absoluteExpiresAt: absoluteExpiresAt.toISOString(),
     rawSessionId: created.rawSessionId,
     sessionRowId: created.sessionRowId,
+    token: signAuthToken({
+      sid: created.rawSessionId,
+      userId: challenge.userId,
+      organizationId: challenge.organizationId,
+      role: challenge.role,
+      domain: challenge.domain as 'school' | 'work' | 'platform',
+    }, Math.max(1, Math.floor((expiresAt.getTime() - Date.now()) / 1000))),
   };
 }
 
