@@ -47,8 +47,8 @@ BEGIN;
 SET LOCAL ROLE focus_app_runtime;
 SELECT COUNT(*) AS created_session_count
 FROM public.auth_create_login_session(
-  :'challenge_nonce', :'user_id', :'session_hash', :'mint_mac', FALSE,
-  NOW() + INTERVAL '1 hour', NOW() + INTERVAL '1 hour', NULL, NULL
+  :'challenge_nonce', :'user_id', :'session_hash', :'mint_mac', TRUE,
+  NOW() + INTERVAL '8 hours', NOW() + INTERVAL '30 days', NULL, NULL
 )
 \gset
 COMMIT;
@@ -67,6 +67,31 @@ BEGIN
     RAISE EXCEPTION 'S2B9.7 verified session context did not match the minted session';
   END IF;
 END $$;
+COMMIT;
+
+-- Force the test session outside the one-hour renewal throttle.
+BEGIN;
+SET LOCAL ROLE focus_migrator;
+UPDATE public.user_sessions
+SET renewed_at = NOW() - INTERVAL '2 hours'
+WHERE session_hash = :'session_hash';
+COMMIT;
+
+-- Reinitialize the verified claim and renew on that exact transaction/client.
+BEGIN;
+SET LOCAL ROLE focus_app_runtime;
+DO $
+DECLARE v_identity RECORD; v_renewal RECORD;
+BEGIN
+  SELECT * INTO v_identity
+  FROM public.auth_init_session_context('s2b97-opaque-session-id-12345678901234567890');
+  SELECT * INTO v_renewal FROM public.auth_renew_own_session();
+  IF NOT v_renewal.remember_me OR NOT v_renewal.renewed
+     OR v_renewal.expires_at < NOW() + INTERVAL '13 days'
+     OR v_renewal.cookie_max_age_seconds < 1123200 THEN
+    RAISE EXCEPTION 'S2B9.9 Remember Me renewal did not honor the 14-day sliding window: %', row_to_json(v_renewal);
+  END IF;
+END $;
 COMMIT;
 
 -- Revoke, then prove the same session can no longer establish a claim.
