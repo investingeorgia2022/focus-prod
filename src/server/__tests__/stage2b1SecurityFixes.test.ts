@@ -177,14 +177,14 @@ describe('Stage 2B.1 — Security, Migration 009 Wrapper & Webhook Intent Bindin
       /forbidden nested top-level transaction control/i
     );
 
-    // Full execution plan covers 001..017 deterministically without DB connection (and --target=10 slices 001..010)
+    // Full execution plan covers 001..018 deterministically without DB connection (and --target=10 slices 001..010)
     const planUpTo10 = buildMigrationExecutionPlan(MIGRATIONS_DIR, 10);
     assert.equal(planUpTo10.length, 10);
     const fullPlan = buildMigrationExecutionPlan(MIGRATIONS_DIR);
-    assert.equal(fullPlan.length, 17);
+    assert.equal(fullPlan.length, 18);
     assert.deepEqual(
       fullPlan.map((m) => m.version),
-      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
     );
     assert.ok(fullPlan.every((m) => m.executableSql.includes('pg_advisory_xact_lock')));
   });
