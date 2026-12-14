@@ -4,7 +4,6 @@
 \set ON_ERROR_STOP on
 \set mint_secret 's2b912-ci-mint-secret-32-bytes-minimum!'
 \set backup_plain 'S2B912-ONE-TIME-BACKUP'
-\set backup_hash '7f4c6e0f3f3a0c1e5e3a3f2b1a5b8c7d9e0f1a2b3c4d5e6f708192a3b4c5d6e7'
 
 BEGIN;
 INSERT INTO public.organizations
