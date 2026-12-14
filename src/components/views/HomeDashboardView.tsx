@@ -112,6 +112,7 @@ export function HomeDashboardView({
   const ext = APP_EXTENDED_COPY[locale];
   const { workspace, weeklyTrend } = useFocusApp();
   const [logoError, setLogoError] = useState(false);
+  const [showAllCoinHistory, setShowAllCoinHistory] = useState(false);
 
   const user = workspace?.currentUser;
   const org = workspace?.organization;
@@ -152,6 +153,14 @@ export function HomeDashboardView({
   const baselineMinutes = pa?.verifiedMinutesPreviousWeekBaseline ?? 0;
   const thisWeekMinutes = pa?.verifiedMinutesThisWeek ?? user.weeklyFocusedMinutes;
   const maxBaselineBar = Math.max(1, baselineMinutes, thisWeekMinutes);
+  const personalCoinHistory = useMemo(
+    () =>
+      workspace.myLedger
+        .filter((entry) => entry.userId === user.id)
+        .slice()
+        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)),
+    [workspace.myLedger, user.id]
+  );
   const deltaPct = pa?.selfComparisonDeltaPct ?? 0;
   const streaksEnabled = org.featuresConfig?.streaksEnabled !== false;
   const openTasksCount = pa?.tasksPendingCount ?? 0;
@@ -993,25 +1002,17 @@ export function HomeDashboardView({
             </h2>
           </div>
           <span className="text-[11px] text-slate-500 dark:text-[#A3A3A3]">
-            {isHe ? 'התנועות האחרונות בחשבון שלך' : locale === 'ka' ? 'ბოლო ოპერაციები თქვენს ანგარიშზე' : 'Your latest account transactions'}
+            {isHe ? 'כל תנועות הנקודות בחשבון שלך' : locale === 'ka' ? 'ქულების ყველა ოპერაცია თქვენს ანგარიშზე' : 'All points transactions on your account'}
           </span>
         </div>
-        {workspace.myLedger
-          .filter((entry) => entry.userId === user.id)
-          .slice()
-          .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
-          .slice(0, 8).length === 0 ? (
+        {personalCoinHistory.length === 0 ? (
           <p className="mt-4 rounded-xl border border-dashed border-[#E2DED5] p-4 text-xs text-slate-500 dark:border-white/10 dark:text-[#A3A3A3]">
             {isHe ? 'עדיין אין תנועות נקודות להצגה.' : locale === 'ka' ? 'ქულების ოპერაციები ჯერ არ არის.' : 'No points transactions yet.'}
           </p>
         ) : (
-          <div className="mt-2 divide-y divide-[#E2DED5] dark:divide-white/[0.08]">
-            {workspace.myLedger
-              .filter((entry) => entry.userId === user.id)
-              .slice()
-              .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
-              .slice(0, 8)
-              .map((entry) => {
+          <>
+            <div className="mt-2 divide-y divide-[#E2DED5] dark:divide-white/[0.08]">
+              {personalCoinHistory
                 const sourceLabel =
                   entry.source === 'welcome_bonus'
                     ? (isHe ? 'מענק הצטרפות' : locale === 'ka' ? 'მისასალმებელი ბონუსი' : 'Welcome bonus')
@@ -1053,7 +1054,19 @@ export function HomeDashboardView({
                   </div>
                 );
               })}
-          </div>
+            </div>
+            {personalCoinHistory.length > 8 && (
+              <button
+                type="button"
+                onClick={() => setShowAllCoinHistory((current) => !current)}
+                className="mt-3 min-h-[38px] rounded-xl border border-[#D4AF37]/40 px-4 text-xs font-semibold text-[#8B6D1B] transition-colors hover:bg-[#D4AF37]/10 dark:text-[#FFE26A]"
+              >
+                {showAllCoinHistory
+                  ? (isHe ? 'הצג פחות' : locale === 'ka' ? 'ნაკლების ჩვენება' : 'Show less')
+                  : (isHe ? 'הצג את כל ההיסטוריה' : locale === 'ka' ? 'სრული ისტორიის ნახვა' : 'View full history')}
+              </button>
+            )}
+          </>
         )}
       </section>
 
