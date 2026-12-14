@@ -1247,10 +1247,10 @@ describe('Stage 2B.2 & Stage 2B.2.2 — Concurrency, Webhook Integrity, Migratio
     assert.ok(fs.existsSync(migration013Path), `Missing ${migration013File}`);
 
     const fullPlan = buildMigrationExecutionPlan(MIGRATIONS_DIR);
-    assert.equal(fullPlan.length, 17);
+    assert.equal(fullPlan.length, 18);
     assert.deepEqual(
       fullPlan.map((m) => m.version),
-      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
     );
     assert.equal(fullPlan[12]?.filename, migration013File);
     assert.equal(fullPlan[12]?.requires009TemporaryPolicyWrapper, false);
