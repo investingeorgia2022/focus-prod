@@ -153,14 +153,10 @@ export function HomeDashboardView({
   const baselineMinutes = pa?.verifiedMinutesPreviousWeekBaseline ?? 0;
   const thisWeekMinutes = pa?.verifiedMinutesThisWeek ?? user.weeklyFocusedMinutes;
   const maxBaselineBar = Math.max(1, baselineMinutes, thisWeekMinutes);
-  const personalCoinHistory = useMemo(
-    () =>
-      workspace.myLedger
-        .filter((entry) => entry.userId === user.id)
-        .slice()
-        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)),
-    [workspace.myLedger, user.id]
-  );
+  const personalCoinHistory = workspace.myLedger
+    .filter((entry) => entry.userId === user.id)
+    .slice()
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   const deltaPct = pa?.selfComparisonDeltaPct ?? 0;
   const streaksEnabled = org.featuresConfig?.streaksEnabled !== false;
   const openTasksCount = pa?.tasksPendingCount ?? 0;
