@@ -238,11 +238,11 @@ describe('Stage 2B.2 & Stage 2B.2.2 — Concurrency, Webhook Integrity, Migratio
       'Runner B must acquire advisory lock before reading schema_migrations'
     );
 
-    // Runner A applies 10..15; Runner B waits on advisory lock and skips 1..15 cleanly
-    assert.deepEqual(resA.applied, [10, 11, 12, 13, 14, 15]);
+    // Runner A applies 10..16; Runner B waits on advisory lock and skips 1..16 cleanly
+    assert.deepEqual(resA.applied, [10, 11, 12, 13, 14, 15, 16]);
     assert.deepEqual(resA.skipped, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
     assert.deepEqual(resB.applied, []);
-    assert.deepEqual(resB.skipped, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+    assert.deepEqual(resB.skipped, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
 
     assert.equal(cluster.executionCounts.get(10), 1);
     assert.equal(cluster.executionCounts.get(11), 1);
@@ -250,6 +250,7 @@ describe('Stage 2B.2 & Stage 2B.2.2 — Concurrency, Webhook Integrity, Migratio
     assert.equal(cluster.executionCounts.get(13), 1);
     assert.equal(cluster.executionCounts.get(14), 1);
     assert.equal(cluster.executionCounts.get(15), 1);
+    assert.equal(cluster.executionCounts.get(16), 1);
     assert.equal(cluster.getLockHolder(), null, 'Advisory lock must be released cleanly');
     assert.equal(clientA.queryLog.at(-1), 'ADVISORY_UNLOCK');
     assert.equal(clientB.queryLog.at(-1), 'ADVISORY_UNLOCK');
@@ -282,7 +283,7 @@ describe('Stage 2B.2 & Stage 2B.2.2 — Concurrency, Webhook Integrity, Migratio
       migrationsDir: MIGRATIONS_DIR,
       log: () => true,
     });
-    assert.deepEqual(retryRes.applied, [12, 13, 14, 15]);
+    assert.deepEqual(retryRes.applied, [12, 13, 14, 15, 16]);
     assert.deepEqual(retryRes.skipped, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
   });
 
@@ -404,7 +405,7 @@ describe('Stage 2B.2 & Stage 2B.2.2 — Concurrency, Webhook Integrity, Migratio
 
   it('05. Static AST/function-body audit of Migration 011 and Migration 012 confirms all P0/P1 remediations', () => {
     const fullPlan = buildMigrationExecutionPlan(MIGRATIONS_DIR);
-    assert.equal(fullPlan.length, 15);
+    assert.equal(fullPlan.length, 16);
 
     const sql012 = fs.readFileSync(
       path.join(MIGRATIONS_DIR, '012_stage2b2_remediation_hardening.sql'),
@@ -1246,10 +1247,10 @@ describe('Stage 2B.2 & Stage 2B.2.2 — Concurrency, Webhook Integrity, Migratio
     assert.ok(fs.existsSync(migration013Path), `Missing ${migration013File}`);
 
     const fullPlan = buildMigrationExecutionPlan(MIGRATIONS_DIR);
-    assert.equal(fullPlan.length, 15);
+    assert.equal(fullPlan.length, 16);
     assert.deepEqual(
       fullPlan.map((m) => m.version),
-      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     );
     assert.equal(fullPlan[12]?.filename, migration013File);
     assert.equal(fullPlan[12]?.requires009TemporaryPolicyWrapper, false);
