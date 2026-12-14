@@ -140,12 +140,14 @@ BEGIN
         RAISE EXCEPTION 'MFA_TOTP_REPLAY_OR_EXPIRED' USING ERRCODE = '42501';
       END IF;
     ELSE
-      IF jsonb_typeof(COALESCE(v_user.mfa_backup_code_hashes, '[]'::jsonb)) <> 'array'
-         OR NOT EXISTS (
-           SELECT 1
-           FROM jsonb_array_elements_text(COALESCE(v_user.mfa_backup_code_hashes, '[]'::jsonb)) AS item(value)
-           WHERE item.value = v_backup_hash
-         ) THEN
+      IF jsonb_typeof(COALESCE(v_user.mfa_backup_code_hashes, '[]'::jsonb)) <> 'array' THEN
+        RAISE EXCEPTION 'MFA_BACKUP_CODE_INVALID_OR_USED' USING ERRCODE = '42501';
+      END IF;
+      IF NOT EXISTS (
+        SELECT 1
+        FROM jsonb_array_elements_text(COALESCE(v_user.mfa_backup_code_hashes, '[]'::jsonb)) AS item(value)
+        WHERE item.value = v_backup_hash
+      ) THEN
         RAISE EXCEPTION 'MFA_BACKUP_CODE_INVALID_OR_USED' USING ERRCODE = '42501';
       END IF;
 
