@@ -116,7 +116,7 @@ describe('Stage 2B.1 — Security, Migration 009 Wrapper & Webhook Intent Bindin
 
   it('02. Migration runner builds atomic 009 wrapper keeping FORCE RLS enabled and rejects nested transaction boundaries', () => {
     const discovered = discoverMigrationFiles(MIGRATIONS_DIR);
-    assert.equal(discovered.length, 17);
+    assert.equal(discovered.length, 18);
     assert.equal(discovered[8]?.version, 9);
     assert.equal(discovered[8]?.requires009TemporaryPolicyWrapper, true);
     assert.equal(discovered[9]?.version, 10);
