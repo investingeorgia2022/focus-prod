@@ -223,6 +223,8 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
         has_save_fn: true,
         can_load: true,
         can_save: true,
+      has_session_renewal_fn: true,
+      can_session_renew: true,
       },
     });
 
@@ -343,6 +345,8 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
           has_save_fn: true,
           can_load: true,
           can_save: true,
+        has_session_renewal_fn: true,
+        can_session_renew: true,
         },
       });
       try {
