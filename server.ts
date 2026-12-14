@@ -587,6 +587,7 @@ export function createFocusAppWithStore(
 
   app.post('/api/auth/login', authRateLimiter, async (req: Request, res: Response, next: NextFunction) => {
     const email = String(req.body?.email ?? '');
+    const hasLoginCredentials = Boolean(email.trim() && String(req.body?.password ?? ''));
     const clientIp = getClientIp(req);
     try {
       if (pgDb && !loginRateLimits) {
@@ -596,7 +597,7 @@ export function createFocusAppWithStore(
           'Sign-in is temporarily unavailable. Please try again.'
         );
       }
-      if (loginRateLimits) {
+      if (loginRateLimits && hasLoginCredentials) {
         try {
           await loginRateLimits.assertLoginAllowed(email, clientIp);
         } catch (err) {
@@ -622,7 +623,7 @@ export function createFocusAppWithStore(
         }
       );
 
-      if (loginRateLimits) {
+      if (loginRateLimits && hasLoginCredentials) {
         try {
           await loginRateLimits.clearFailures(email);
         } catch {
@@ -647,6 +648,7 @@ export function createFocusAppWithStore(
     } catch (err) {
       if (
         loginRateLimits &&
+        hasLoginCredentials &&
         err instanceof ApiHttpError &&
         (err.code === 'INVALID_CREDENTIALS' || err.code === 'INVALID_MFA_CODE')
       ) {
