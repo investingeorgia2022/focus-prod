@@ -218,6 +218,7 @@ jobs:
             -e ALLOW_CUSTOM_ROOT_BOOTSTRAP_EMAIL=true \
             -e ROOT_PLATFORM_OWNER_EMAIL=ci-root@focus-ci.local \
             -e "AUTH_SESSION_SECRET=${CI_SESSION_SECRET}" \
+            -e "AUTH_RATE_LIMIT_SECRET=${CI_SESSION_SECRET}" \
             -e "DATABASE_URL=${DATABASE_URL_APP}" \
             "${CI_IMAGE_TAG}"
 
@@ -253,6 +254,7 @@ jobs:
             -e ALLOW_CUSTOM_ROOT_BOOTSTRAP_EMAIL=true \
             -e ROOT_PLATFORM_OWNER_EMAIL=ci-root@focus-ci.local \
             -e "AUTH_SESSION_SECRET=${CI_SESSION_SECRET}" \
+            -e "AUTH_RATE_LIMIT_SECRET=${CI_SESSION_SECRET}" \
             -e "DATABASE_URL=${DATABASE_URL_APP}" \
             "${CI_IMAGE_TAG}"
 
