@@ -391,3 +391,23 @@ This is a tested repository primitive only. It is **not wired to `/api/auth/logo
 - Keep the existing legacy path available until parity is demonstrated for MFA, recovery codes, bootstrap, invitations, preview login, and remember-me expiry behavior.
 
 No live database or production server was accessed. The new helper and tests are pending GitHub Actions verification.
+
+
+## Stage 2B.9.9 — Bounded relational session renewal
+
+### Implemented
+
+Added migration `016_stage2b99_bounded_relational_session_renewal.sql` and registered its SHA-256 checksum. The new SECURITY DEFINER function `auth_renew_own_session()`:
+- Requires the HMAC-verified transaction claim created by `auth_init_session_context` on the same backend and transaction.
+- Derives the session hash, user, organization, and role from the private transaction claim; it accepts no caller-selected user or session ID.
+- Updates only the authenticated session and never renews a revoked, expired, absolutely expired, or inactive-user session.
+- Preserves existing policy: no renewal for non-Remember-Me sessions; 14-day sliding / 30-day absolute cap for business users; 7-day sliding / 14-day absolute cap for ROOT; renewal at most once per hour.
+- Returns the DB-authoritative expiry and cookie max-age metadata for the HTTP layer.
+
+Added `renewDatabaseOwnSession()` to `pgRelationalSessionLifecycle.ts`. It calls the renewal function only after verified session initialization, on the same checked-out PostgreSQL client and transaction. Unit tests cover Remember Me and standard-session behavior plus malformed DB metadata.
+
+Extended PostgreSQL 16 integration test 015 to mint a Remember-Me session, move its renewal timestamp beyond the one-hour throttle, initialize a fresh verified transaction, and prove that the database applies the 14-day sliding policy.
+
+### Scope and deployment boundary
+
+The renewal function and repository adapter are implemented but are **not yet wired into Express session restore**. The HTTP layer still uses the legacy snapshot store. CI must pass on the exact branch head before this migration is considered verified. No live database, server, or production session was touched.
