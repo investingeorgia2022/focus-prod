@@ -60,7 +60,7 @@ describe('Stage 2B.9.4 — verified PostgreSQL session transaction helper', () =
     ]);
     assert.deepEqual(fixture.calls[1]?.values, [token]);
     assert.equal(fixture.releases, 1);
-    assert.equal(fixture.releasedWith, undefined);
+    assert.equal(fixture.releasedWith, false);
   });
 
   it('rolls back and releases when the database returns no verified identity', async () => {
