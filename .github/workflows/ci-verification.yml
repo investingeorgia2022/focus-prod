@@ -180,6 +180,13 @@ jobs:
             psql -U postgres -d "${FOCUS_TEST_DB_NAME}" -v ON_ERROR_STOP=1 \
             < scripts/db/tests/015_stage2b97_relational_auth_session.sql
 
+      - name: Run PostgreSQL 16 Stage 2B.9.12 atomic relational MFA enforcement tests (017)
+        run: |
+          set -euo pipefail
+          docker exec -e "PGPASSWORD=${PG_SUPER_PW}" -i "${CI_PG_CONTAINER}" \
+            psql -U postgres -d "${FOCUS_TEST_DB_NAME}" -v ON_ERROR_STOP=1 \
+            < scripts/db/tests/017_stage2b912_atomic_relational_mfa_enforcement.sql
+
       - name: Run live PostgreSQL 16 HTTP integration test suite (013)
         env:
           FOCUS_DISPOSABLE_TEST_DB: 'true'
