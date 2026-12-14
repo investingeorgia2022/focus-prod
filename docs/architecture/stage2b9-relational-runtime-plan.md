@@ -349,3 +349,19 @@ These are tested repository primitives, **not yet the active HTTP login path**. 
 The next integration change must route the existing password/MFA-verified login through the DB challenge/finalizer, then sign the returned raw session ID into the existing HTTP token format. Renewal and logout must also use the relational session record. Do not remove legacy session handling until login, MFA recovery, renewal, logout, invitation acceptance, bootstrap, and dev-preview paths have explicit parity decisions and end-to-end tests.
 
 No credentials or live database were accessed. No production session was changed.
+
+### PostgreSQL 16 integration verification added
+
+Added `scripts/db/tests/015_stage2b97_relational_auth_session.sql` to CI. It:
+- provisions an isolated CI user and organization;
+- provisions a fixed test-only `login_mint` key through `focus_migrator`;
+- requests a one-time login challenge as `focus_app_runtime`;
+- computes the HMAC proof outside the application role (the runtime role is not granted direct pgcrypto digest/HMAC access);
+- finalizes the session as `focus_app_runtime`;
+- verifies the raw opaque session ID establishes the correct database-verified identity;
+- revokes the session and proves that the same ID can no longer establish a verified context;
+- cleans up the test fixtures and test key.
+
+**CI result:** GitHub Actions run [49287451850](https://github.com/investingeorgia2022/focus-prod/actions/runs/49287451850) passed on commit `3574e9dcce806409107cb8ff4e39b265334b854a`, including the new PostgreSQL 16 login/session integration test, the platform aggregate privacy test, the existing HTTP integration suite, Docker runtime/restart checks, TypeScript, unit tests, and build checks.
+
+This validates the database protocol and the new Node repository primitives separately. It does not yet prove the live HTTP login route uses the relational session path; the legacy JSONB session lifecycle remains active until the next explicit integration slice.
