@@ -365,3 +365,29 @@ Added `scripts/db/tests/015_stage2b97_relational_auth_session.sql` to CI. It:
 **CI result:** GitHub Actions run [49287451850](https://github.com/investingeorgia2022/focus-prod/actions/runs/49287451850) passed on commit `3574e9dcce806409107cb8ff4e39b265334b854a`, including the new PostgreSQL 16 login/session integration test, the platform aggregate privacy test, the existing HTTP integration suite, Docker runtime/restart checks, TypeScript, unit tests, and build checks.
 
 This validates the database protocol and the new Node repository primitives separately. It does not yet prove the live HTTP login route uses the relational session path; the legacy JSONB session lifecycle remains active until the next explicit integration slice.
+
+
+## Stage 2B.9.8 — Verified relational logout-all primitive
+
+### Implemented
+
+Added `src/server/pgRelationalSessionLifecycle.ts`:
+- `revokeDatabaseOwnSessions(pool, sessionId, reason)` establishes the database-verified identity with `withVerifiedSessionTransaction`.
+- It invokes only `public.auth_revoke_own_sessions($1)`, which derives the user from the verified transaction claim; no user ID or organization ID is accepted from the HTTP caller.
+- The identity initialization and revocation function execute on the same checked-out PostgreSQL client and transaction.
+- The helper validates the returned revocation count and commits only on a valid result. Errors roll back; rollback failure causes the shared transaction helper to discard the connection.
+
+Added `src/server/__tests__/pgRelationalSessionLifecycle.test.ts` with five tests covering same-transaction execution, missing verified identity, database failure rollback, invalid reason rejection before pool checkout, and invalid result handling.
+
+### Scope boundary
+
+This is a tested repository primitive only. It is **not wired to `/api/auth/logout-all`** because the current Express app does not yet expose the underlying PostgreSQL pool through a dedicated auth dependency, and its existing logout-all route still uses the JSONB snapshot service. No HTTP route, login behavior, session renewal behavior, migration, or production database was changed.
+
+### Remaining lifecycle work
+
+- Add relational session renewal with explicit preservation of the current sliding and absolute expiry rules.
+- Introduce a narrow auth dependency boundary that exposes the PostgreSQL pool without coupling HTTP handlers to the snapshot store internals.
+- Wire login, session restore/renewal, single logout, and logout-all together only after end-to-end tests prove the DB session row is the one validated by `auth_init_session_context`.
+- Keep the existing legacy path available until parity is demonstrated for MFA, recovery codes, bootstrap, invitations, preview login, and remember-me expiry behavior.
+
+No live database or production server was accessed. The new helper and tests are pending GitHub Actions verification.
