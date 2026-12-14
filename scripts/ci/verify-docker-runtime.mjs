@@ -192,7 +192,7 @@ async function main() {
     );
     assert.equal(ready.data.storage?.engine, 'postgresql');
     assert.equal(ready.data.storage?.mode, 'rpc');
-    assert.equal(ready.data.storage?.migrationVersion, 16);
+    assert.equal(ready.data.storage?.migrationVersion, 17);
     console.log('[ci-verify] after-pg-up: /api/health/ready recovered cleanly to 200.');
     return;
   }
