@@ -411,3 +411,8 @@ Extended PostgreSQL 16 integration test 015 to mint a Remember-Me session, move 
 ### Scope and deployment boundary
 
 The renewal function and repository adapter are implemented but are **not yet wired into Express session restore**. The HTTP layer still uses the legacy snapshot store. CI must pass on the exact branch head before this migration is considered verified. No live database, server, or production session was touched.
+
+
+### 2B.9.9 verification follow-up
+
+The first PostgreSQL 16 execution exposed a malformed dollar-quote delimiter in the new SQL integration test (the migration itself applied successfully under the least-privilege migration pattern). The test block now uses an explicit `$renew$` delimiter. The migration also derives the effective role with `COALESCE(NULLIF(user_sessions.role, ''), users.role)`, matching `auth_init_session_context` so ROOT sessions retain the stricter 7-day sliding / 14-day absolute policy even when the session role is inherited from the user record. The migration checksum was updated. These corrections require a fresh full CI run before acceptance.
