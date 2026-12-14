@@ -780,6 +780,7 @@ export async function createPostgresFocusDatabase<TState>(params: {
                  (to_regclass('public.focus_runtime_state') IS NOT NULL) AS has_state_table,
                  (to_regprocedure('public.runtime_app_state_load(text)') IS NOT NULL) AS has_load_fn,
                  (to_regprocedure('public.runtime_app_state_save(text, bigint, jsonb)') IS NOT NULL) AS has_save_fn,
+                 (to_regprocedure('public.auth_renew_own_session()') IS NOT NULL) AS has_session_renewal_fn,
                  CASE
                    WHEN to_regprocedure('public.runtime_app_state_load(text)') IS NOT NULL
                    THEN has_function_privilege(current_user, 'public.runtime_app_state_load(text)', 'EXECUTE')
