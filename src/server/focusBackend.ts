@@ -8994,6 +8994,26 @@ export class FocusBackendService {
       };
       db.users.push(newUser);
 
+      // Keep invitation-created welcome balances represented in the employee's
+      // personal ledger, just like self-registration welcome bonuses.
+      if (
+        (newUser.domain === 'school' || newUser.domain === 'work') &&
+        newUser.coinsBalance > 0
+      ) {
+        appendLedger(db, {
+          organizationId: org.id,
+          domain: newUser.domain,
+          userId: newUser.id,
+          userName: newUser.displayName,
+          entryType: 'credit',
+          source: 'welcome_bonus',
+          amount: newUser.coinsBalance,
+          reason: `Welcome gift at ${org.name}`,
+          actorId: actor.id,
+          actorName: actor.displayName,
+        });
+      }
+
       const rawToken = generateOpaqueToken(24);
       const expiresAt = new Date(Date.now() + INVITATION_TTL_MS).toISOString();
       const invRecord: InvitationRecord = {
