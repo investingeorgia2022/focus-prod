@@ -82,6 +82,8 @@ function createReadinessMockPool(opts: ReadinessMockOptions) {
             can_save: true,
             has_session_renewal_fn: true,
             can_session_renew: true,
+            has_relational_mfa_fn: true,
+            can_relational_mfa: true,
           },
         ],
         rowCount: 1,
