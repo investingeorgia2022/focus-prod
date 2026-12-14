@@ -3,7 +3,6 @@ import { describe, it } from 'node:test';
 import type { QueryResult, QueryResultRow } from 'pg';
 import {
   loadPlatformOwnerDashboard,
-  type PlatformAggregateRow,
 } from '../pgPlatformAggregateRepository.ts';
 import type {
   VerifiedContextClient,
