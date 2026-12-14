@@ -131,7 +131,7 @@ jobs:
           docker logs "${CI_PG_CONTAINER}" || true
           exit 1
 
-      - name: Bootstrap PG roles, apply migrations 001-017 as migration-only role & verify checksums
+      - name: Bootstrap PG roles, apply migrations 001-018 as migration-only role & verify checksums
         run: |
           set -euo pipefail
           docker exec -e "PGPASSWORD=${PG_SUPER_PW}" -i "${CI_PG_CONTAINER}" \
@@ -152,8 +152,8 @@ jobs:
             psql -U postgres -d "${FOCUS_TEST_DB_NAME}" -Atqc \
             "SELECT COUNT(*)::text || ':' || COALESCE(MIN(version),0)::text || ':' || COALESCE(MAX(version),0)::text FROM public.schema_migrations;")"
           echo "schema_migrations summary: ${MIG_SUMMARY}"
-          if [ "${MIG_SUMMARY}" != "17:1:17" ]; then
-            echo "ERROR: Expected 17 contiguous migrations (17:1:17), got ${MIG_SUMMARY}"
+          if [ "${MIG_SUMMARY}" != "18:1:18" ]; then
+            echo "ERROR: Expected 18 contiguous migrations (18:1:18), got ${MIG_SUMMARY}"
             exit 1
           fi
 
@@ -186,6 +186,13 @@ jobs:
           docker exec -e "PGPASSWORD=${PG_SUPER_PW}" -i "${CI_PG_CONTAINER}" \
             psql -U postgres -d "${FOCUS_TEST_DB_NAME}" -v ON_ERROR_STOP=1 \
             < scripts/db/tests/017_stage2b912_atomic_relational_mfa_enforcement.sql
+
+      - name: Run PostgreSQL 16 Stage 2B.9.13 durable login throttling tests (018)
+        run: |
+          set -euo pipefail
+          docker exec -e "PGPASSWORD=${PG_SUPER_PW}" -i "${CI_PG_CONTAINER}" \
+            psql -U postgres -d "${FOCUS_TEST_DB_NAME}" -v ON_ERROR_STOP=1 \
+            < scripts/db/tests/018_stage2b913_durable_login_rate_limits.sql
 
       - name: Run live PostgreSQL 16 HTTP integration test suite (013)
         env:
