@@ -205,7 +205,7 @@ describe('Production server & external PostgreSQL readiness', () => {
         engine: 'postgresql',
         mode: 'rpc',
         latencyMs: 2,
-        migrationVersion: 15,
+        migrationVersion: 16,
         revision,
         ...(pingOk ? {} : { error: 'simulated outage' }),
       }),
@@ -216,7 +216,7 @@ describe('Production server & external PostgreSQL readiness', () => {
       activePostgresRuntime: true,
     });
     assert.equal(readiness.currentStorageEngine, 'postgresql_active');
-    assert.equal(readiness.migrationFilesFound.length, 15);
+    assert.equal(readiness.migrationFilesFound.length, 16);
 
     const app = createFocusAppWithStore(fakePgStore);
     const server = app.listen(0, '127.0.0.1');
@@ -239,7 +239,7 @@ describe('Production server & external PostgreSQL readiness', () => {
       assert.equal(readyBody.setupRequired, true);
       assert.equal(readyBody.storage.engine, 'postgresql');
       assert.equal(readyBody.storage.mode, 'rpc');
-      assert.equal(readyBody.storage.migrationVersion, 15);
+      assert.equal(readyBody.storage.migrationVersion, 16);
 
       // Mutation awaits flush before returning 201
       const bootstrapRes = await fetch(`${baseUrl}/api/auth/bootstrap-admin`, {
