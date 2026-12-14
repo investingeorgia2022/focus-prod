@@ -4,7 +4,7 @@
 \set ON_ERROR_STOP on
 \set mint_secret 's2b912-ci-mint-secret-32-bytes-minimum!'
 \set backup_plain 'S2B912-ONE-TIME-BACKUP'
-SELECT :'backup_hash' AS backup_hash
+SELECT encode(public.digest(convert_to(:'backup_plain', 'UTF8'), 'sha256'), 'hex') AS backup_hash
 \gset
 
 BEGIN;
