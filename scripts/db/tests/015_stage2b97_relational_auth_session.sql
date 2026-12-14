@@ -80,7 +80,7 @@ COMMIT;
 -- Reinitialize the verified claim and renew on that exact transaction/client.
 BEGIN;
 SET LOCAL ROLE focus_app_runtime;
-DO $
+DO $renew$
 DECLARE v_identity RECORD; v_renewal RECORD;
 BEGIN
   SELECT * INTO v_identity
@@ -91,7 +91,7 @@ BEGIN
      OR v_renewal.cookie_max_age_seconds < 1123200 THEN
     RAISE EXCEPTION 'S2B9.9 Remember Me renewal did not honor the 14-day sliding window: %', row_to_json(v_renewal);
   END IF;
-END $;
+END $renew$;
 COMMIT;
 
 -- Revoke, then prove the same session can no longer establish a claim.
