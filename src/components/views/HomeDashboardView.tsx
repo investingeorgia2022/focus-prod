@@ -1013,6 +1013,8 @@ export function HomeDashboardView({
           <>
             <div className="mt-2 divide-y divide-[#E2DED5] dark:divide-white/[0.08]">
               {personalCoinHistory
+                .slice(0, showAllCoinHistory ? personalCoinHistory.length : 8)
+                .map((entry) => {
                 const sourceLabel =
                   entry.source === 'welcome_bonus'
                     ? (isHe ? 'מענק הצטרפות' : locale === 'ka' ? 'მისასალმებელი ბონუსი' : 'Welcome bonus')
