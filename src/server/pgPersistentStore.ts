@@ -999,11 +999,11 @@ export async function createPostgresFocusDatabase<TState>(params: {
     text: string,
     values: unknown[] = []
   ): Promise<pg.QueryResult<T>> => {
-    const normalized = text.replace(/\\s+/g, ' ').trim();
+    const normalized = text.replace(/\s+/g, ' ').trim();
     const statusOrFailure =
-      /^SELECT allowed, retry_after_seconds FROM public\\.auth_login_rate_limit_(?:status|failure)\\(\\$1, \\$2\\)$/;
+      /^SELECT allowed, retry_after_seconds FROM public\.auth_login_rate_limit_(?:status|failure)\(\$1, \$2\)$/;
     const clearEmail =
-      /^SELECT public\\.auth_login_rate_limit_clear_email\\(\\$1\\) AS cleared$/;
+      /^SELECT public\.auth_login_rate_limit_clear_email\(\$1\) AS cleared$/;
     if (
       (statusOrFailure.test(normalized) && values.length === 2) ||
       (clearEmail.test(normalized) && values.length === 1)
