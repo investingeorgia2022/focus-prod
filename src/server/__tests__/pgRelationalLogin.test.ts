@@ -156,3 +156,80 @@ test('invited, suspended, blocked and unverified users fail closed before sessio
     assert.equal(pool.calls.length, 1, item.code + ' must not create a session');
   }
 });
+
+import {
+  createRelationalLoginCryptoDependencies,
+} from '../pgRelationalLogin.ts';
+import {
+  encryptOpaqueSecret,
+  generateTotpCode,
+  hashOpaqueSecret,
+  hashPassword,
+} from '../authCrypto.ts';
+
+test('relational crypto adapter reuses production password verification', async () => {
+  const crypto = createRelationalLoginCryptoDependencies();
+  const passwordHash = hashPassword('StrongPassword123');
+  assert.equal(await crypto.verifyPassword('StrongPassword123', passwordHash), true);
+  assert.equal(await crypto.verifyPassword('WrongPassword123', passwordHash), false);
+});
+
+test('relational crypto adapter validates TOTP and returns the replay step for DB consumption', async () => {
+  const crypto = createRelationalLoginCryptoDependencies();
+  const secret = 'JBSWY3DPEHPK3PXP';
+  const now = Date.now();
+  const step = Math.floor(now / 1000 / 30);
+  const code = generateTotpCode(secret, now);
+  const result = await crypto.verifyMfa(
+    {
+      ...challengeRow(),
+      challengeNonce: NONCE,
+      userId: 'user-1',
+      organizationId: 'org-1',
+      role: 'work:owner',
+      domain: 'work',
+      status: 'active',
+      mustSetPassword: false,
+      isRootSuperAdmin: false,
+      emailVerified: true,
+      passwordHash: 'hash',
+      mfaEnabled: true,
+      mfaSecretEncrypted: encryptOpaqueSecret(secret),
+      mfaBackupCodeHashes: [],
+      mfaLastUsedStep: null,
+      organizationSubscriptionStatus: 'active',
+      organizationAccessBlocked: false,
+      requireEmailVerification: false,
+    }, { totpCode: code },
+  );
+  assert.equal(result.valid, true);
+  assert.equal(result.matchedTotpStep, step);
+});
+
+test('relational crypto adapter validates recovery codes without consuming them locally', async () => {
+  const crypto = createRelationalLoginCryptoDependencies();
+  const code = 'ABCD-2345';
+  const result = await crypto.verifyMfa(
+    {
+      challengeNonce: NONCE,
+      userId: 'user-1',
+      organizationId: 'org-1',
+      role: 'work:owner',
+      domain: 'work',
+      status: 'active',
+      mustSetPassword: false,
+      isRootSuperAdmin: false,
+      emailVerified: true,
+      passwordHash: 'hash',
+      mfaEnabled: true,
+      mfaSecretEncrypted: null,
+      mfaBackupCodeHashes: [hashOpaqueSecret('ABCD-2345')],
+      mfaLastUsedStep: null,
+      organizationSubscriptionStatus: 'active',
+      organizationAccessBlocked: false,
+      requireEmailVerification: false,
+    }, { recoveryCode: 'abcd-2345' },
+  );
+  assert.equal(result.valid, true);
+  assert.equal(result.consumedBackupHash, hashOpaqueSecret('ABCD-2345'));
+});
