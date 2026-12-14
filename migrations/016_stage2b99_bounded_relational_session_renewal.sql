@@ -56,7 +56,7 @@ BEGIN
   END IF;
 
   SELECT s.remember_me, s.created_at, s.expires_at,
-         s.absolute_expires_at, s.renewed_at, s.role
+         s.absolute_expires_at, s.renewed_at, COALESCE(NULLIF(s.role, ''), u.role)
   INTO v_remember, v_created_at, v_expires_at,
        v_absolute_expires_at, v_renewed_at, v_role
   FROM public.user_sessions s
