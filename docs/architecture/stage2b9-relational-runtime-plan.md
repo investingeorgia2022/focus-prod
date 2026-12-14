@@ -258,3 +258,33 @@ The RLS claim is valid only on the same PostgreSQL connection and transaction th
 4. Only after the slice passes parity and RLS tests, expand to the next domain. Keep Migration 015 JSONB state available for rollback until all migrated slices have verified parity.
 
 No HTTP route or production runtime was changed in this stage.
+
+
+---
+
+## Stage 2B.9.5 — Read-only Platform Aggregate Repository
+
+### Implemented on the audit branch
+
+- Added `src/server/pgPlatformAggregateRepository.ts`.
+- Added `src/server/__tests__/pgPlatformAggregateRepository.test.ts`.
+- The repository uses `withVerifiedSessionTransaction`; identity verification and all aggregate RPCs share one checked-out PostgreSQL client and transaction.
+- It accepts only a verified `platform:platform_admin` identity in the `platform` domain before issuing any dashboard query.
+- It calls only the pre-existing narrow aggregate functions:
+  - `platform_get_org_commercial_usage(15)`
+  - `platform_get_dashboard_aggregates(15)`
+  - `platform_get_entitlement_usage_aggregates()`
+  - `platform_get_readiness_metrics()`
+- It does not issue direct SQL against employee, focus-session, focus-event, reward, or redemption tables. The approved SECURITY DEFINER functions return aggregate/commercial fields only.
+- Tests cover same-transaction query ordering, rejection of non-platform identities, and fail-closed behavior when session initialization fails.
+
+### Scope and limitations
+
+This is a repository primitive, not yet an HTTP route and not yet a replacement for existing ROOT dashboard calls in `focusBackend.ts`. No runtime route has been redirected, no migration was added, and no live database was accessed. The existing JSONB snapshot remains unchanged.
+
+### Acceptance still required
+
+- CI must pass on the exact branch head.
+- PostgreSQL 16 integration tests must invoke the repository using the real `focus_app_runtime` role and seeded platform/business sessions.
+- Verify that a business owner cannot call the platform aggregate RPCs, ROOT cannot query operational tables directly, and the aggregate output contains no employee PII.
+- Only after those checks should a dedicated HTTP endpoint be wired to this repository, without sending ROOT through the broad JSONB snapshot path.
