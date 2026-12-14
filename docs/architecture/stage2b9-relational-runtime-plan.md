@@ -419,3 +419,12 @@ The first PostgreSQL 16 execution exposed a malformed dollar-quote delimiter in 
 
 
 The corrected PostgreSQL 16 Stage 2B.9.9 integration test now passes, and the live HTTP PostgreSQL integration suite also passes with migration 016. The subsequent Docker runtime check exposed one final stale assertion in `scripts/ci/verify-docker-runtime.mjs` (expected migrationVersion 15); it has been updated to 16. A fresh end-to-end CI run is required to verify the final branch head.
+
+
+### Stage 2B.9.10 — isolated relational login orchestration adapter
+
+Added `src/server/pgRelationalLogin.ts` and native Node tests in `src/server/__tests__/pgRelationalLogin.test.ts`.
+
+The adapter composes the existing database-authoritative login challenge and session-mint primitives. It receives password verification and MFA verification as injected callbacks so the next integration step can reuse the application's existing password hashing, TOTP decryption, replay protection, and recovery-code verification rather than duplicating cryptography. It enforces the database-returned identity/status, invited and suspended states, organization access blocking, email-verification policy, MFA-required/invalid states, and session lifetime policy (standard 8 hours; business Remember Me 14-day sliding / 30-day absolute; ROOT 7-day sliding / 14-day absolute). Only a successful challenge and verification can mint a relational session. The raw opaque session ID is returned only to the caller and is never included in SQL parameters.
+
+**Scope boundary:** this is an isolated orchestration adapter, not yet wired to `POST /api/auth/login`, `/api/auth/session`, or logout routes. The existing Express login flow remains unchanged. The adapter intentionally does not duplicate or replace password/MFA cryptography, login lockout storage, auth-token signing, or workspace construction. Those must be integrated together in a separately tested service boundary before enabling the route. No production runtime, live database, or deployment was changed.
