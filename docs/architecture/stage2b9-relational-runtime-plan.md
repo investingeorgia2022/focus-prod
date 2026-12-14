@@ -179,3 +179,55 @@ Do not convert the entire 20k-line backend by replacing `store.update` with ad-h
 ### Current decision
 
 The measured 166 call sites make a full persistence replacement unsafe as a single patch. Stage 2B.9 should be implemented as an incremental strangler migration, with the JSONB store retained as a temporary compatibility/rollback mechanism, not as the permanent source of truth. No production data cutover is permitted until each slice passes its acceptance gates.
+
+
+---
+
+## Stage 2B.9.3 — Verified Database Identity Context Integration Gate
+
+### Database protocol found in Migration 007
+
+The verified identity mechanism is not a caller-selected organization setting. The migration defines `public.auth_init_session_context(p_raw_session_token)`, which:
+- validates the raw session token against the persisted session record;
+- binds the authenticated user, organization, effective role, backend PID, and current transaction ID;
+- stores a private transaction claim in `_db_tx_context_claims`;
+- creates an HMAC over the claim using a DB-managed context key;
+- sets transaction-local GUC values, including `app.current_ctx_mac`;
+- makes `_app_verified_claim()` verify the private claim, transaction identity, backend PID, and HMAC before RLS helper functions return identity.
+
+The claim is transaction-bound and must be initialized and used on the same PostgreSQL connection and transaction. A pool checkout or a later query on another connection cannot reuse the context.
+
+### Runtime integration check
+
+Static search of `server.ts`, `src/server/focusBackend.ts`, and `src/server/pgPersistentStore.ts` found no references to `auth_init_session_context`, `_app_verified_claim`, or the context-MAC GUCs. The existing persistence adapter's operational queries are instead the whole-state load/save calls described above.
+
+This does not prove that no external wrapper or deployment-specific component exists, but it does mean the inspected Node runtime files do not show the verified-claim initialization path.
+
+### New hard gate before any relational repository can ship
+
+Implement a dedicated transaction-scoped PostgreSQL request context API that:
+1. checks out one pool client;
+2. begins a transaction;
+3. invokes `auth_init_session_context($rawSessionToken)` on that client;
+4. verifies exactly one active identity row is returned (and handles unauthenticated flows separately);
+5. performs all tenant SQL using that same client/transaction;
+6. commits or rolls back and releases the client in a `finally` block;
+7. never logs or persists the raw session token;
+8. never accepts organization ID or role as trusted input from the HTTP request.
+
+For unauthenticated login, registration, webhook, maintenance, and platform bootstrap paths, define separate narrow-purpose DB functions/roles and do not manufacture a tenant claim. The webhook role must remain separate from the normal application runtime role.
+
+### Acceptance tests required
+
+- Valid session creates a claim bound to the current backend PID and transaction ID.
+- Invalid, expired, revoked, or mismatched session creates no usable claim.
+- Caller-forged GUCs without a valid private claim are rejected by RLS.
+- Claim cannot be reused after COMMIT/ROLLBACK or on another pooled connection.
+- SAVEPOINT/rollback behavior cannot restore or forge an earlier claim.
+- A tenant A session cannot read or mutate tenant B rows even if request parameters contain tenant B identifiers.
+- Platform-owner identity cannot read employee operational tables; only approved commercial/aggregate functions are reachable.
+- The test runs as the exact least-privilege production runtime role, not a table owner or superuser.
+
+### Conclusion
+
+The verified-claim database security design is present in migration source, but its integration into the inspected Node request path is not demonstrated. Therefore relational runtime work must begin with the transaction-scoped identity adapter and tests, not with direct SQL repositories or arbitrary `set_config` calls.
