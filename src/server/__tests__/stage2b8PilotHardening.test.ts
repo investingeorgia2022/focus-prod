@@ -39,6 +39,9 @@ class FaultInjectablePgBacking {
   writeAttempts = 0;
   loginRateLimitStatusAllowed = true;
   loginRateLimitFailureAllowed = true;
+  loginRateLimitStatusChecks = 0;
+  loginRateLimitFailureChecks = 0;
+  loginRateLimitClearChecks = 0;
   loginRateLimitQueryError: Error | null = null;
   private queuedWriteRules: Array<{
     failError?: Error;
@@ -66,6 +69,7 @@ class FaultInjectablePgBacking {
     return () => {
       const executeQuery = async (text: string, values?: unknown[]) => {
         if (text.includes('auth_login_rate_limit_status')) {
+          this.loginRateLimitStatusChecks += 1;
           if (this.loginRateLimitQueryError) throw this.loginRateLimitQueryError;
           return {
             rows: [{ allowed: this.loginRateLimitStatusAllowed, retry_after_seconds: 60 }],
@@ -73,6 +77,7 @@ class FaultInjectablePgBacking {
           } as never;
         }
         if (text.includes('auth_login_rate_limit_failure')) {
+          this.loginRateLimitFailureChecks += 1;
           if (this.loginRateLimitQueryError) throw this.loginRateLimitQueryError;
           return {
             rows: [{ allowed: this.loginRateLimitFailureAllowed, retry_after_seconds: 60 }],
@@ -80,6 +85,7 @@ class FaultInjectablePgBacking {
           } as never;
         }
         if (text.includes('auth_login_rate_limit_clear_email')) {
+          this.loginRateLimitClearChecks += 1;
           return { rows: [{ cleared: true }], rowCount: 1 } as never;
         }
         if (text.includes('SELECT 1 AS ok')) {
@@ -845,13 +851,15 @@ describe('Stage 2B.8.2 — Pilot Hardening Regression Suite', () => {
       // A rejected credential attempt is counted in PostgreSQL and remains a 401
       const invalid = await attempt('missing-user@rate-limit.example');
       assert.equal(invalid.status, 401);
-      assert.equal(pgBacking.writeAttempts >= 0, true);
+      assert.equal(pgBacking.loginRateLimitStatusChecks, 1);
+      assert.equal(pgBacking.loginRateLimitFailureChecks, 1);
 
       // A PostgreSQL decision that the identity is already throttled blocks before auth
       pgBacking.loginRateLimitStatusAllowed = false;
       const blocked = await attempt('blocked-user@rate-limit.example');
       assert.equal(blocked.status, 429);
       assert.equal(((await blocked.json()) as { error: string }).error, 'AUTH_RATE_LIMITED');
+      assert.equal(pgBacking.loginRateLimitFailureChecks, 1, 'Blocked attempts must not be re-counted as credential failures');
 
       // A database outage must fail closed rather than falling back to unprotected login
       pgBacking.loginRateLimitStatusAllowed = true;
@@ -866,6 +874,8 @@ describe('Stage 2B.8.2 — Pilot Hardening Regression Suite', () => {
       const threshold = await attempt('threshold-user@rate-limit.example');
       assert.equal(threshold.status, 429);
       assert.equal(((await threshold.json()) as { error: string }).error, 'AUTH_RATE_LIMITED');
+      assert.equal(pgBacking.loginRateLimitFailureChecks, 2);
+      assert.equal(pgBacking.loginRateLimitClearChecks, 0, 'Failed sign-ins must never clear throttling state');
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
       await pgDb.close();
