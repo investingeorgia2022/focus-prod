@@ -446,3 +446,12 @@ The database now locks the authoritative user row before MFA checks; requires ex
 Added disposable PostgreSQL 16 integration coverage for missing-proof bypass, fresh TOTP acceptance, TOTP replay, unknown recovery hash, successful one-time recovery-code consumption, and migration version 17. CI applies migrations 001–017, verifies the new SHA-256 checksum, runs the MFA SQL suite, and expects readiness to report migration version 17.
 
 The existing HTTP login route remains on the legacy JSONB session path. This migration changes the relational login primitive only; it does not enable relational login in production. No live database or deployment was accessed.
+
+
+### Stage 2B.9.11 — relational login JWT issuance
+
+Extended the isolated relational login adapter to sign the existing application-compatible auth token only after PostgreSQL successfully creates the session. The JWT `sid` is the same opaque raw session ID whose SHA-256 hash is stored in PostgreSQL; the JWT user, organization, role, and domain come from the database-verified login challenge. The token TTL matches the applicable server-side session policy (standard 8 hours; business Remember Me 14 days; ROOT Remember Me 7 days). Unsupported authentication domains fail closed.
+
+Unit coverage verifies the issued token with the production `verifyAuthToken` verifier and asserts that its session and tenant identity match the DB-minted result.
+
+**Scope boundary remains:** this does not wire `POST /api/auth/login` or `/api/auth/session`. The rest of the application still resolves workspace and most operational user data from the JSONB snapshot store. Switching the login route before relational workspace/user reads and session authorization are available would create split-brain identity and inconsistent authorization. The active login route therefore remains unchanged pending a request-scoped relational auth + workspace bridge and integration tests covering login, session restore/renewal, logout, logout-all, MFA, recovery codes, invitations, and billing-recovery behavior.
