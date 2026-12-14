@@ -16,7 +16,7 @@ describe('Stage 2B.8.3 — CI Verification Assets & Migration Checksum Integrity
       .split(/\r?\n/)
       .filter(Boolean);
 
-    assert.equal(lines.length, 18, 'Expected exactly 17 migration checksum entries');
+    assert.equal(lines.length, 18, 'Expected exactly 18 migration checksum entries');
 
     for (let i = 0; i < lines.length; i += 1) {
       const match = lines[i]!.match(/^([a-f0-9]{64})  (migrations\/\d{3}_.+\.sql)$/);
