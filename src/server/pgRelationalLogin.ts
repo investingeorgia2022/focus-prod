@@ -1,4 +1,11 @@
 import {
+  decryptOpaqueSecret,
+  normalizeAccessCode,
+  verifyOpaqueSecret,
+  verifyPassword,
+  verifyTotpCode,
+} from './authCrypto.ts';
+import {
   beginDatabaseLoginVerification,
   createDatabaseLoginSession,
   type DatabaseLoginChallenge,
@@ -184,5 +191,47 @@ export async function authenticateWithRelationalDatabase(
     absoluteExpiresAt: absoluteExpiresAt.toISOString(),
     rawSessionId: created.rawSessionId,
     sessionRowId: created.sessionRowId,
+  };
+}
+
+/**
+ * Production cryptographic verifier shared with the legacy login implementation.
+ * MFA replay/backup-code consumption is committed by auth_create_login_session,
+ * not by this verifier, so failed or concurrent attempts cannot consume codes.
+ */
+export function createRelationalLoginCryptoDependencies(): Pick<
+  RelationalLoginDependencies,
+  'verifyPassword' | 'verifyMfa'
+> {
+  return {
+    verifyPassword: (password, passwordHash) => verifyPassword(password, passwordHash),
+    verifyMfa: (challenge, input) => {
+      if (input.totpCode) {
+        const secret = decryptOpaqueSecret(challenge.mfaSecretEncrypted);
+        if (!secret) return { valid: false };
+        const lastUsedStep =
+          challenge.mfaLastUsedStep === null ? undefined : Number(challenge.mfaLastUsedStep);
+        if (lastUsedStep !== undefined && !Number.isSafeInteger(lastUsedStep)) {
+          return { valid: false };
+        }
+        const result = verifyTotpCode(secret, input.totpCode, { lastUsedStep });
+        return result.valid && typeof result.matchedStep === 'number'
+          ? { valid: true, matchedTotpStep: result.matchedStep }
+          : { valid: false };
+      }
+
+      if (input.recoveryCode) {
+        const normalized = normalizeAccessCode(input.recoveryCode);
+        const hashes = Array.isArray(challenge.mfaBackupCodeHashes)
+          ? challenge.mfaBackupCodeHashes
+          : [];
+        const match = hashes.find(
+          (hash): hash is string =>
+            typeof hash === 'string' && verifyOpaqueSecret(normalized, hash),
+        );
+        return match ? { valid: true, consumedBackupHash: match } : { valid: false };
+      }
+      return { valid: false };
+    },
   };
 }
