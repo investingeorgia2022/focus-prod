@@ -129,3 +129,53 @@ Migration 002's original comments describe transaction-local `set_config('app.cu
 - RLS schema foundation: substantial; policies exist across core, bonus, auth, and commercial areas.
 - Runtime adoption: not established; current persistence adapter remains whole-state JSONB.
 - Safe next task: build a read-only access-path inventory of `focusBackend.ts` (collection mutations, transaction boundaries, role checks, and tenant scoping) before implementing repositories. No migration or live data operation is authorized by this inventory.
+
+
+---
+
+## Stage 2B.9.2 — Runtime Access-Path Inventory (static inspection)
+
+### Scope inspected
+
+- `src/server/focusBackend.ts` on `main` (20,382 lines).
+- Direct calls to the injected persistence abstraction were enumerated.
+- This was source inspection only; no tests, database, or production service were executed.
+
+### Measured persistence coupling
+
+- 166 direct `this.store.read()`, `this.store.update()`, and `this.store.transact()` call sites were identified.
+- The calls span authentication/session lifecycle, registration/invitations, employee focus sessions, rewards and coin ledger, organization/team administration, tasks/goals/challenges, analytics, subscription lifecycle, school legacy workflows, platform-owner controls, onboarding codes, MFA, webhooks, backups, audit, and enterprise entitlements.
+- The backend directly accesses most collections in `FocusDatabaseSchema`; the persistence abstraction is therefore not an isolated implementation detail. Replacing it in one step would create a large regression surface.
+
+### Highest-risk transaction groups
+
+1. Focus-session lifecycle: start, pause, resume, interruption handling, sync, complete, abandon. These operations affect focus_sessions, focus_events, ledger, and potentially rewards/analytics. They require atomicity and idempotency.
+2. Reward redemption and point adjustments: redemptions, rewards inventory, coin ledger, and approvals must remain consistent under concurrent requests.
+3. Identity and access: login, registration, invitations, password reset, session renewal/logout, MFA, role transitions, permission changes, and access-code redemption. These must use verified database claims and must not rely on caller-controlled tenant context.
+4. Billing/webhooks: subscription/payment state and webhook idempotency must be committed atomically; existing `transact` paths are especially sensitive.
+5. Platform owner workflows: organization creation and commercial/seat/subscription operations must remain separate from employee-operational reads. Aggregate platform functions must be used where appropriate.
+
+### Migration design consequence
+
+Do not convert the entire 20k-line backend by replacing `store.update` with ad-hoc SQL. First introduce a typed repository boundary behind the existing backend API, then migrate one cohesive vertical slice at a time. Each slice must:
+- define exact relational read/write queries;
+- establish verified DB identity/tenant claim on the same transaction connection;
+- use the production least-privilege runtime role;
+- preserve existing business validation and transaction semantics;
+- prove tenant isolation and platform-owner denial at the database layer;
+- include concurrency, idempotency, restart, and parity tests where relevant.
+
+### Recommended slice order
+
+1. Read-only organization/platform commercial aggregates using the restricted platform functions already introduced in migration 010. This reduces ROOT dependence on the broad application snapshot.
+2. Tenant identity/session repository, after documenting the verified-claim issuance/validation protocol from migrations 007–014.
+3. Employee focus-session lifecycle and focus-event persistence.
+4. Reward catalog, redemption, and coin ledger.
+5. Tasks, goals, challenges, notifications, and analytics.
+6. Bonus approvals/distributions and audit.
+7. Subscription, checkout, webhook, and remaining platform operations.
+8. Remove the JSONB snapshot only after every collection has a verified relational owner and parity/rollback has passed.
+
+### Current decision
+
+The measured 166 call sites make a full persistence replacement unsafe as a single patch. Stage 2B.9 should be implemented as an incremental strangler migration, with the JSONB store retained as a temporary compatibility/rollback mechanism, not as the permanent source of truth. No production data cutover is permitted until each slice passes its acceptance gates.
