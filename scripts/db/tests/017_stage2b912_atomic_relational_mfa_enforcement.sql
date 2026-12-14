@@ -4,6 +4,8 @@
 \set ON_ERROR_STOP on
 \set mint_secret 's2b912-ci-mint-secret-32-bytes-minimum!'
 \set backup_plain 'S2B912-ONE-TIME-BACKUP'
+SELECT :'backup_hash' AS backup_hash
+\gset
 
 BEGIN;
 INSERT INTO public.organizations
@@ -181,7 +183,7 @@ BEGIN;
 SET LOCAL ROLE focus_app_runtime;
 SELECT public.ci_try_relational_login_mint(
   :'good_backup_challenge_nonce', :'good_backup_user_id', :'good_backup_session_hash',
-  :'good_backup_mint_mac', NULL, encode(public.digest(convert_to(:'backup_plain', 'UTF8'), 'sha256'), 'hex')
+  :'good_backup_mint_mac', NULL, :'backup_hash'
 ) AS accepted
 \gset good_backup_result_
 COMMIT;
@@ -222,7 +224,7 @@ SET LOCAL ROLE focus_app_runtime;
 SELECT public.ci_try_relational_login_mint(
   :'replay_backup_challenge_nonce', :'replay_backup_user_id', :'replay_backup_session_hash',
   :'replay_backup_mint_mac', NULL,
-  encode(public.digest(convert_to(:'backup_plain', 'UTF8'), 'sha256'), 'hex')
+  :'backup_hash'
 ) AS accepted
 \gset replay_backup_result_
 COMMIT;
