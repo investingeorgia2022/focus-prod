@@ -31,7 +31,7 @@ SELECT public._auth_insert_session_internal(
   FALSE, NOW() + INTERVAL '1 day', NOW() + INTERVAL '1 day'
 );
 SELECT public._auth_insert_session_internal(
-  encode(public.digest(convert_to('s2b95-business-raw-session', 'UTF8'), 'sha256'), 'sha256'), 
+  encode(public.digest(convert_to('s2b95-business-raw-session', 'UTF8'), 'sha256'), 'hex'), 
   's2b95-business-user', 's2b95-business-org', 'work', 'work:owner',
   FALSE, NOW() + INTERVAL '1 day', NOW() + INTERVAL '1 day'
 );
