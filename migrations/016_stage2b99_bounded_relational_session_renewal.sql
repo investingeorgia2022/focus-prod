@@ -4,6 +4,12 @@
 
 BEGIN;
 
+-- Mirror the established least-privilege pattern used by migrations 014/015:
+-- only focus_definer may create the SECURITY DEFINER routine, and CREATE is
+-- revoked before the migration commits.
+GRANT CREATE ON SCHEMA public TO focus_definer;
+SET LOCAL ROLE focus_definer;
+
 CREATE OR REPLACE FUNCTION public.auth_renew_own_session()
 RETURNS TABLE (
   remember_me BOOLEAN,
@@ -112,9 +118,11 @@ BEGIN
 END;
 $$;
 
-ALTER FUNCTION public.auth_renew_own_session() OWNER TO focus_definer;
 REVOKE ALL ON FUNCTION public.auth_renew_own_session() FROM PUBLIC, focus_webhook_runtime;
 GRANT EXECUTE ON FUNCTION public.auth_renew_own_session() TO focus_app_runtime;
+
+SET LOCAL ROLE focus_migrator;
+REVOKE CREATE ON SCHEMA public FROM focus_definer;
 
 INSERT INTO public.schema_migrations (version, name)
 VALUES (16, '016_stage2b99_bounded_relational_session_renewal')
