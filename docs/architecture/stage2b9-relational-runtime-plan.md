@@ -306,3 +306,24 @@ The disposable PostgreSQL 16 test now:
 **Verification result:** GitHub Actions run [49283574105](https://github.com/investingeorgia2022/focus-prod/actions/runs/49283574105) passed on exact branch head `00a67d78a3d833d58926337b1938abf186de13fd`. The workflow also completed the existing unit, lint, build, migration, PostgreSQL security, HTTP integration, and Docker runtime/restart checks.
 
 This proves the tested aggregate access path against the disposable PostgreSQL 16 CI database. It does not prove that the current production deployment is wired to this repository, does not replace the legacy JSONB runtime, and does not authorize merging or production cutover.
+
+
+## Stage 2B.9.6 — HTTP/session integration blocker clarification
+
+A source-level comparison of `server.ts`, `focusBackend.ts`, and Migration 007 found an important credential distinction:
+
+- The HTTP Authorization/Cookie value is a signed application token. `verifyAuthToken()` validates it and extracts the opaque `sid` claim.
+- Migration 007's `auth_init_session_context(TEXT)` does **not** validate that signed HTTP token. It hashes the supplied value and compares it to `user_sessions.session_hash`; Migration 007's legacy backfill creates that hash from `user_sessions.id`.
+- Therefore the value passed to the database initializer must be the verified `sid` claim, not the complete signed bearer token. The transaction helper and aggregate repository now name this parameter `sessionId` to make that contract explicit.
+
+### Why the HTTP endpoint is still not wired
+
+The current Node login/session lifecycle in `focusBackend.ts` creates and renews sessions in the legacy snapshot store. Static inspection did not find runtime calls to the relational `auth_create_login_session` / `auth_init_session_context` path. Consequently, the relational `user_sessions` table is not yet demonstrated to contain the active sessions issued by the current HTTP login flow.
+
+Wiring the aggregate endpoint now would make it fail closed for current users (or tempt an unsafe fallback to the JSONB snapshot). Neither is acceptable. The endpoint remains intentionally unwired.
+
+### Next required slice
+
+Implement and test the narrow relational authentication/session lifecycle so login, renewal, and revocation create/update/revoke the same `user_sessions` records that `auth_init_session_context` validates. Preserve the signed HTTP token boundary: Express must verify the signature, pass only its verified `sid` to the PostgreSQL unit of work, and let PostgreSQL independently validate the persisted session, status, expiry, and tenant identity. Add end-to-end tests for login → relational session row → verified transaction → revocation/expiry denial before exposing the ROOT aggregate route.
+
+This is a deliberate security gate, not a production-ready endpoint. No HTTP route, production runtime, or live database was changed.
