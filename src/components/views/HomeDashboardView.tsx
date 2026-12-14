@@ -124,45 +124,8 @@ export function HomeDashboardView({
     return msgs[idx];
   }, [t.ui.homeDashboard.motivationalMessages, user?.streakDays, user?.todayFocusedMinutes]);
 
-  if (!user || !org) {
-    return (
-      <div className={embedded ? 'py-6' : 'mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8'}>
-        <div className="h-48 animate-pulse rounded-2xl bg-[#E2DED5] dark:bg-[#141414]" />
-      </div>
-    );
-  }
-
-  const localizedOrg = localizeOrganization(org, locale);
-  const pa = workspace.personalAnalytics;
-  const dailyPercent = Math.min(
-    100,
-    pa?.dailyGoalCompletionPct ??
-      (user.todayFocusedMinutes / Math.max(1, user.preferences.dailyGoalMinutes)) * 100
-  );
-  const weeklyPercent = Math.min(
-    100,
-    pa?.weeklyGoalCompletionPct ??
-      (user.weeklyFocusedMinutes / Math.max(1, user.preferences.weeklyGoalMinutes)) * 100
-  );
-  const xpIntoLevel = user.xpPoints % 300;
-  const maxChartMin = Math.max(
-    user.preferences.dailyGoalMinutes,
-    ...weeklyTrend.map((pt) => pt.focusedMinutes)
-  );
-
-  const baselineMinutes = pa?.verifiedMinutesPreviousWeekBaseline ?? 0;
-  const thisWeekMinutes = pa?.verifiedMinutesThisWeek ?? user.weeklyFocusedMinutes;
-  const maxBaselineBar = Math.max(1, baselineMinutes, thisWeekMinutes);
-  const personalCoinHistory = workspace.myLedger
-    .filter((entry) => entry.userId === user.id)
-    .slice()
-    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-  const deltaPct = pa?.selfComparisonDeltaPct ?? 0;
-  const streaksEnabled = org.featuresConfig?.streaksEnabled !== false;
-  const openTasksCount = pa?.tasksPendingCount ?? 0;
-  const doneTasksCount = pa?.tasksCompletedCount ?? 0;
-
   const availableCorporateBenefits = useMemo(() => {
+    if (!user) return [];
     const nowMs = Date.now();
     const isAdminUser =
       user.role === 'work:manager' ||
@@ -201,7 +164,47 @@ export function HomeDashboardView({
         return a.coinCost - b.coinCost;
       })
       .slice(0, 4);
-  }, [user.id, user.role, user.structureId, workspace?.storeItems]);
+  }, [user?.id, user?.role, user?.structureId, workspace?.storeItems]);
+
+  if (!user || !org) {
+    return (
+      <div className={embedded ? 'py-6' : 'mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8'}>
+        <div className="h-48 animate-pulse rounded-2xl bg-[#E2DED5] dark:bg-[#141414]" />
+      </div>
+    );
+  }
+
+  const localizedOrg = localizeOrganization(org, locale);
+  const pa = workspace.personalAnalytics;
+  const dailyPercent = Math.min(
+    100,
+    pa?.dailyGoalCompletionPct ??
+      (user.todayFocusedMinutes / Math.max(1, user.preferences.dailyGoalMinutes)) * 100
+  );
+  const weeklyPercent = Math.min(
+    100,
+    pa?.weeklyGoalCompletionPct ??
+      (user.weeklyFocusedMinutes / Math.max(1, user.preferences.weeklyGoalMinutes)) * 100
+  );
+  const xpIntoLevel = user.xpPoints % 300;
+  const maxChartMin = Math.max(
+    user.preferences.dailyGoalMinutes,
+    ...weeklyTrend.map((pt) => pt.focusedMinutes)
+  );
+
+  const baselineMinutes = pa?.verifiedMinutesPreviousWeekBaseline ?? 0;
+  const thisWeekMinutes = pa?.verifiedMinutesThisWeek ?? user.weeklyFocusedMinutes;
+  const maxBaselineBar = Math.max(1, baselineMinutes, thisWeekMinutes);
+  const personalCoinHistory = workspace.myLedger
+    .filter((entry) => entry.userId === user.id)
+    .slice()
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  const deltaPct = pa?.selfComparisonDeltaPct ?? 0;
+  const streaksEnabled = org.featuresConfig?.streaksEnabled !== false;
+  const openTasksCount = pa?.tasksPendingCount ?? 0;
+  const doneTasksCount = pa?.tasksCompletedCount ?? 0;
+
+
 
   const quickActions = [
     {
