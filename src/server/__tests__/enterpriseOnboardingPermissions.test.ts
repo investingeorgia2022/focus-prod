@@ -380,6 +380,57 @@ describe('Enterprise SaaS Onboarding, Access Codes, Role Transitions & Granular 
       const heliosToken = okBizRedeem.data.token;
       const heliosOrgId = okBizRedeem.data.workspace.organization.id;
 
+      // Invitation-created employee welcome grants must also be represented in the personal ledger.
+      const invitedEmployee = await apiJson<{
+        invitation: { token: string; userId: string };
+      }>(srv.baseUrl, '/api/admin/users', {
+        method: 'POST',
+        token: heliosToken,
+        body: {
+          displayName: 'Invited Ledger Employee',
+          email: 'invited.ledger@helios.io',
+          role: 'work:employee',
+        },
+      });
+      assert.equal(invitedEmployee.status, 201);
+      assert.ok(invitedEmployee.data.invitation.token);
+
+      const acceptedEmployee = await apiJson<{
+        token: string;
+        workspace: {
+          currentUser: { id: string; coinsBalance: number };
+          myLedger: Array<{
+            userId: string;
+            entryType: string;
+            source: string;
+            amount: number;
+            actorId: string;
+          }>;
+        };
+      }>(srv.baseUrl, '/api/auth/invitations/accept', {
+        method: 'POST',
+        body: {
+          token: invitedEmployee.data.invitation.token,
+          password: 'InvitedPassword#2026!',
+        },
+      });
+      assert.equal(acceptedEmployee.status, 200);
+      const invitationWelcomeEntries = acceptedEmployee.data.workspace.myLedger.filter(
+        (entry) => entry.source === 'welcome_bonus'
+      );
+      assert.equal(invitationWelcomeEntries.length, 1);
+      assert.equal(invitationWelcomeEntries[0].userId, acceptedEmployee.data.workspace.currentUser.id);
+      assert.equal(invitationWelcomeEntries[0].entryType, 'credit');
+      assert.equal(
+        invitationWelcomeEntries[0].amount,
+        acceptedEmployee.data.workspace.currentUser.coinsBalance
+      );
+      assert.equal(invitationWelcomeEntries[0].actorId, (await apiJson<{ currentUser: { id: string } }>(
+        srv.baseUrl,
+        '/api/workspace',
+        { token: heliosToken }
+      )).data.currentUser.id);
+
       // Regenerate BIZ- invite invalidates first code and issues a new active invite + code
       const regenBiz = await apiJson<{ invite: { id: string }; code: string }>(
         srv.baseUrl,
