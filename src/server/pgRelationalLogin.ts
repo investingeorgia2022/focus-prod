@@ -99,6 +99,9 @@ export async function authenticateWithRelationalDatabase(
     await dependencies.recordFailure?.(email);
     throw new RelationalLoginError('INVALID_CREDENTIALS', 'Invalid email or password.', 401);
   }
+  if (!['school', 'work', 'platform'].includes(challenge.domain)) {
+    throw new Error('Database returned an unsupported authentication domain.');
+  }
 
   if (challenge.status === 'invited' || challenge.mustSetPassword) {
     throw new RelationalLoginError(
@@ -199,7 +202,7 @@ export async function authenticateWithRelationalDatabase(
       organizationId: challenge.organizationId,
       role: challenge.role,
       domain: challenge.domain as 'school' | 'work' | 'platform',
-    }, Math.max(1, Math.floor((expiresAt.getTime() - Date.now()) / 1000))),
+    }, slidingSeconds),
   };
 }
 
