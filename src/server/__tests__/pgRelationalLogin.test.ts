@@ -44,9 +44,9 @@ function makePool(row: Record<string, unknown> | null = challengeRow()) {
       if (sql.includes('auth_create_login_session')) {
         return { rows: [{
           session_row_id: 'session-row-1',
-          user_id: 'user-1',
-          organization_id: 'org-1',
-          role: 'work:owner',
+          user_id: String(row?.user_id ?? 'user-1'),
+          organization_id: String(row?.organization_id ?? 'org-1'),
+          role: String(row?.role ?? 'work:owner'),
         }] } as never;
       }
       throw new Error('Unexpected SQL in test: ' + sql);
