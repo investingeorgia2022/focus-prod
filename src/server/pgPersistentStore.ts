@@ -121,6 +121,10 @@ export interface PostgresJsonDatabase<TState> extends PersistentStateStore<TStat
   hasRequestPendingWrites?(): boolean;
   flushRequestWrites?(): Promise<void>;
   ping(): Promise<PostgresDatabaseHealth>;
+  queryLoginRateLimit<T extends pg.QueryResultRow = pg.QueryResultRow>(
+    text: string,
+    values?: unknown[]
+  ): Promise<pg.QueryResult<T>>;
   close(): Promise<void>;
 }
 
@@ -991,6 +995,24 @@ export async function createPostgresFocusDatabase<TState>(params: {
       .sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
   };
 
+  const queryLoginRateLimit = <T extends pg.QueryResultRow = pg.QueryResultRow>(
+    text: string,
+    values: unknown[] = []
+  ): Promise<pg.QueryResult<T>> => {
+    const normalized = text.replace(/\\s+/g, ' ').trim();
+    const statusOrFailure =
+      /^SELECT allowed, retry_after_seconds FROM public\\.auth_login_rate_limit_(?:status|failure)\\(\\$1, \\$2\\)$/;
+    const clearEmail =
+      /^SELECT public\\.auth_login_rate_limit_clear_email\\(\\$1\\) AS cleared$/;
+    if (
+      (statusOrFailure.test(normalized) && values.length === 2) ||
+      (clearEmail.test(normalized) && values.length === 1)
+    ) {
+      return pool.query<T>(text, values);
+    }
+    throw new Error('PostgreSQL store rejected an unsupported login rate-limit query.');
+  };
+
   const close = async (): Promise<void> => {
     try {
       while (drainPromise || syncJobs.length > 0 || txJobs.length > 0) {
@@ -1019,6 +1041,7 @@ export async function createPostgresFocusDatabase<TState>(params: {
     hasRequestPendingWrites,
     flushRequestWrites,
     ping,
+    queryLoginRateLimit,
     close,
   };
 }
