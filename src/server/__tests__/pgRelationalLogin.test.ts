@@ -10,6 +10,7 @@ import {
   generateTotpCode,
   hashOpaqueSecret,
   hashPassword,
+  verifyAuthToken,
 } from '../authCrypto.ts';
 
 const SECRET = '0123456789abcdef0123456789abcdef';
@@ -84,6 +85,13 @@ test('relational login creates a DB-authoritative business session with 14/30-da
   assert.equal(result.expiresAt, '2026-01-15T00:00:00.000Z');
   assert.equal(result.absoluteExpiresAt, '2026-01-31T00:00:00.000Z');
   assert.equal(result.rawSessionId.length >= 32, true);
+  assert.equal(typeof result.token, 'string');
+  const signed = verifyAuthToken(result.token);
+  assert.equal(signed?.sid, result.rawSessionId);
+  assert.equal(signed?.userId, result.userId);
+  assert.equal(signed?.organizationId, result.organizationId);
+  assert.equal(signed?.role, result.role);
+  assert.equal(signed?.domain, 'work');
   assert.deepEqual(cleared, [EMAIL]);
   assert.equal(pool.calls.length, 2);
   assert.equal(pool.calls[1]?.values.includes(result.rawSessionId), false);
