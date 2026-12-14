@@ -16,6 +16,8 @@ interface CatalogProbeRow {
   can_save: boolean | null;
   has_session_renewal_fn: boolean | null;
   can_session_renew: boolean | null;
+  has_relational_mfa_fn: boolean | null;
+  can_relational_mfa: boolean | null;
 }
 
 interface ReadinessMockOptions {
@@ -162,7 +164,7 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
     return { pgDb, queriesExecuted };
   }
 
-  it('A1. Positive: SQLSTATE 42501 triggers catalog fallback on runtime pool and returns migrationVersion: 17 when all 7 checks pass', async () => {
+  it('A1. Positive: SQLSTATE 42501 triggers catalog fallback on runtime pool and returns migrationVersion: 17 when all 9 checks pass', async () => {
     const { pgDb, queriesExecuted } = await openDbWithMock({
       schemaMigrationsError: makePgError('permission denied for table schema_migrations', '42501'),
       catalogRow: {
@@ -173,6 +175,8 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
         can_save: true,
         has_session_renewal_fn: true,
         can_session_renew: true,
+        has_relational_mfa_fn: true,
+        can_relational_mfa: true,
       },
     });
 
@@ -206,6 +210,8 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
         fallbackQueries[0]!,
         /has_function_privilege\(current_user, 'public\.auth_renew_own_session\(\)', 'EXECUTE'\)/
       );
+      assert.match(fallbackQueries[0]!, /to_regprocedure\('public\.auth_create_login_session\(/);
+      assert.match(fallbackQueries[0]!, /has_function_privilege\(current_user, 'public\.auth_create_login_session\(/);
     } finally {
       await pgDb.close();
     }
@@ -258,7 +264,7 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
     }
   });
 
-  it('B1. Negative: returns migrationVersion: null when any of the 7 catalog/privilege checks is false or null', async () => {
+  it('B1. Negative: returns migrationVersion: null when any of the 9 catalog/privilege checks is false or null', async () => {
     const baseTrue: CatalogProbeRow = {
       has_state_table: true,
       has_load_fn: true,
@@ -267,6 +273,8 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
       can_save: true,
       has_session_renewal_fn: true,
       can_session_renew: true,
+      has_relational_mfa_fn: true,
+      can_relational_mfa: true,
     };
 
     const failingCases: Array<{ label: string; row: CatalogProbeRow }> = [
@@ -277,6 +285,8 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
       { label: 'save EXECUTE privilege missing', row: { ...baseTrue, can_save: false } },
       { label: 'session renewal function missing', row: { ...baseTrue, has_session_renewal_fn: false } },
       { label: 'session renewal EXECUTE privilege missing', row: { ...baseTrue, can_session_renew: false } },
+      { label: 'relational MFA function missing', row: { ...baseTrue, has_relational_mfa_fn: false } },
+      { label: 'relational MFA EXECUTE privilege missing', row: { ...baseTrue, can_relational_mfa: false } },
       { label: 'null catalog column', row: { ...baseTrue, can_save: null } },
     ];
 
@@ -347,6 +357,8 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
           can_save: true,
         has_session_renewal_fn: true,
         can_session_renew: true,
+        has_relational_mfa_fn: true,
+        can_relational_mfa: true,
         },
       });
       try {
