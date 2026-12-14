@@ -62,7 +62,43 @@ BEGIN
 END;
 $$;
 
+
+DO $
+DECLARE
+  v_email TEXT;
+  v_network TEXT := repeat('c', 64);
+  v_allowed BOOLEAN;
+  v_retry INTEGER;
+  i INTEGER;
+BEGIN
+  -- A network fingerprint is shared across different email identities.
+  FOR i IN 1..29 LOOP
+    v_email := lpad(to_hex(i), 64, '0');
+    SELECT allowed, retry_after_seconds INTO v_allowed, v_retry
+    FROM public.auth_login_rate_limit_failure(v_email, v_network);
+    IF NOT v_allowed THEN
+      RAISE EXCEPTION 'Network fingerprint blocked before the thirtieth failed attempt';
+    END IF;
+  END LOOP;
+
+  v_email := lpad(to_hex(30), 64, '0');
+  SELECT allowed, retry_after_seconds INTO v_allowed, v_retry
+  FROM public.auth_login_rate_limit_failure(v_email, v_network);
+  IF v_allowed OR v_retry <= 0 THEN
+    RAISE EXCEPTION 'Thirtieth failed network attempt must activate a timed block';
+  END IF;
+
+  -- A successful login clears only the matching email fingerprint, never the shared network block.
+  PERFORM public.auth_login_rate_limit_clear_email(v_email);
+  SELECT allowed, retry_after_seconds INTO v_allowed, v_retry
+  FROM public.auth_login_rate_limit_status(v_email, v_network);
+  IF v_allowed OR v_retry <= 0 THEN
+    RAISE EXCEPTION 'Clearing an email fingerprint must not bypass a network lockout';
+  END IF;
+END;
+$;
+
 RESET ROLE;
 
 DELETE FROM public.auth_login_rate_limits
-WHERE fingerprint_hash IN (repeat('a', 64), repeat('b', 64));
+WHERE fingerprint_hash IN (repeat('a', 64), repeat('b', 64), repeat('c', 64)) OR fingerprint_hash IN (lpad(to_hex(1), 64, '0'), lpad(to_hex(2), 64, '0'), lpad(to_hex(3), 64, '0'), lpad(to_hex(4), 64, '0'), lpad(to_hex(5), 64, '0'), lpad(to_hex(6), 64, '0'), lpad(to_hex(7), 64, '0'), lpad(to_hex(8), 64, '0'), lpad(to_hex(9), 64, '0'), lpad(to_hex(10), 64, '0'), lpad(to_hex(11), 64, '0'), lpad(to_hex(12), 64, '0'), lpad(to_hex(13), 64, '0'), lpad(to_hex(14), 64, '0'), lpad(to_hex(15), 64, '0'), lpad(to_hex(16), 64, '0'), lpad(to_hex(17), 64, '0'), lpad(to_hex(18), 64, '0'), lpad(to_hex(19), 64, '0'), lpad(to_hex(20), 64, '0'), lpad(to_hex(21), 64, '0'), lpad(to_hex(22), 64, '0'), lpad(to_hex(23), 64, '0'), lpad(to_hex(24), 64, '0'), lpad(to_hex(25), 64, '0'), lpad(to_hex(26), 64, '0'), lpad(to_hex(27), 64, '0'), lpad(to_hex(28), 64, '0'), lpad(to_hex(29), 64, '0'), lpad(to_hex(30), 64, '0'));
