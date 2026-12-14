@@ -233,6 +233,8 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
         can_save: true,
       has_session_renewal_fn: true,
       can_session_renew: true,
+      has_relational_mfa_fn: true,
+      can_relational_mfa: true,
       },
     });
 
