@@ -62,6 +62,18 @@ class FaultInjectablePgBacking {
   createPoolFactory(): () => PostgresPoolLike {
     return () => {
       const executeQuery = async (text: string, values?: unknown[]) => {
+        if (
+          text.includes('auth_login_rate_limit_status') ||
+          text.includes('auth_login_rate_limit_failure')
+        ) {
+          return {
+            rows: [{ allowed: true, retry_after_seconds: 0 }],
+            rowCount: 1,
+          } as never;
+        }
+        if (text.includes('auth_login_rate_limit_clear_email')) {
+          return { rows: [{ cleared: true }], rowCount: 1 } as never;
+        }
         if (text.includes('SELECT 1 AS ok')) {
           return { rows: [{ ok: 1 }], rowCount: 1 } as never;
         }
@@ -441,6 +453,7 @@ describe('Stage 2B.8.2 — Pilot Hardening Regression Suite', () => {
   it('05. HTTP responses never report 200/201 after PG persistence failure and rollback state safely', async () => {
     process.env.NODE_ENV = 'production';
     process.env.AUTH_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
+    process.env.AUTH_RATE_LIMIT_SECRET = crypto.randomBytes(32).toString('hex');
     process.env.ALLOW_CUSTOM_ROOT_BOOTSTRAP_EMAIL = 'true';
 
     const pgBacking = new FaultInjectablePgBacking();
@@ -682,6 +695,7 @@ describe('Stage 2B.8.2 — Pilot Hardening Regression Suite', () => {
   it('08. HTTP request returns 503 when an updateSync write fails before res.json (even after a different request succeeds)', async () => {
     process.env.NODE_ENV = 'production';
     process.env.AUTH_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
+    process.env.AUTH_RATE_LIMIT_SECRET = crypto.randomBytes(32).toString('hex');
     process.env.ALLOW_CUSTOM_ROOT_BOOTSTRAP_EMAIL = 'true';
 
     const pgBacking = new FaultInjectablePgBacking();
