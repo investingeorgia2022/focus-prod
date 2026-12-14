@@ -798,7 +798,12 @@ export async function createPostgresFocusDatabase<TState>(params: {
                     WHEN to_regprocedure('public.auth_renew_own_session()') IS NOT NULL
                     THEN has_function_privilege(current_user, 'public.auth_renew_own_session()', 'EXECUTE')
                     ELSE FALSE
-                  END AS can_session_renew`
+                  END AS can_session_renew,
+                   CASE
+                     WHEN to_regprocedure('public.auth_create_login_session(text, text, text, text, boolean, timestamp with time zone, timestamp with time zone, bigint, text)') IS NOT NULL
+                     THEN has_function_privilege(current_user, 'public.auth_create_login_session(text, text, text, text, boolean, timestamp with time zone, timestamp with time zone, bigint, text)', 'EXECUTE')
+                     ELSE FALSE
+                   END AS can_relational_mfa`
             );
             const row = catRes.rows[0];
             migrationVersion =
@@ -809,8 +814,10 @@ export async function createPostgresFocusDatabase<TState>(params: {
               row.can_load === true &&
               row.can_save === true &&
                row.has_session_renewal_fn === true &&
-               row.can_session_renew === true
-                 ? 16
+               row.can_session_renew === true &&
+               row.has_relational_mfa_fn === true &&
+               row.can_relational_mfa === true
+                 ? 17
                 : null;
           } catch {
             migrationVersion = null;
