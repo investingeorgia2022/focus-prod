@@ -23,9 +23,9 @@ export interface PlatformOwnerDashboardData {
  */
 export async function loadPlatformOwnerDashboard(
   pool: VerifiedContextPool,
-  rawSessionToken: string,
+  sessionId: string,
 ): Promise<PlatformOwnerDashboardData> {
-  return withVerifiedSessionTransaction(pool, rawSessionToken, async (client, identity) => {
+  return withVerifiedSessionTransaction(pool, sessionId, async (client, identity) => {
     if (identity.role !== 'platform:platform_admin' || identity.domain !== 'platform') {
       throw new Error('Platform Owner role required.');
     }
