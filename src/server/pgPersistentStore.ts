@@ -760,7 +760,7 @@ export async function createPostgresFocusDatabase<TState>(params: {
         migrationVersion = verRes.rows[0]?.max_ver ?? null;
       } catch (migErr) {
         // Runtime roles (e.g. focus_app_service) intentionally lack schema_migrations SELECT privilege (SQLSTATE 42501).
-        // Only on 42501, probe PostgreSQL system catalogs using the same runtime pool to verify Migration 017 artifacts.
+        // Only on 42501, probe PostgreSQL system catalogs using the same runtime pool to verify Migration 018 artifacts.
         const sqlState =
           migErr && typeof migErr === 'object' && 'code' in migErr
             ? String((migErr as { code?: unknown }).code ?? '')
@@ -777,6 +777,12 @@ export async function createPostgresFocusDatabase<TState>(params: {
               can_session_renew: boolean | null;
               has_relational_mfa_fn: boolean | null;
               can_relational_mfa: boolean | null;
+              has_login_rate_status_fn: boolean | null;
+              can_login_rate_status: boolean | null;
+              has_login_rate_failure_fn: boolean | null;
+              can_login_rate_failure: boolean | null;
+              has_login_rate_clear_fn: boolean | null;
+              can_login_rate_clear: boolean | null;
             }>(
               `SELECT
                  (to_regclass('public.focus_runtime_state') IS NOT NULL) AS has_state_table,
@@ -784,6 +790,9 @@ export async function createPostgresFocusDatabase<TState>(params: {
                  (to_regprocedure('public.runtime_app_state_save(text, bigint, jsonb)') IS NOT NULL) AS has_save_fn,
                  (to_regprocedure('public.auth_renew_own_session()') IS NOT NULL) AS has_session_renewal_fn,
                  (to_regprocedure('public.auth_create_login_session(text, text, text, text, boolean, timestamp with time zone, timestamp with time zone, bigint, text)') IS NOT NULL) AS has_relational_mfa_fn,
+                 (to_regprocedure('public.auth_login_rate_limit_status(text, text)') IS NOT NULL) AS has_login_rate_status_fn,
+                 (to_regprocedure('public.auth_login_rate_limit_failure(text, text)') IS NOT NULL) AS has_login_rate_failure_fn,
+                 (to_regprocedure('public.auth_login_rate_limit_clear_email(text)') IS NOT NULL) AS has_login_rate_clear_fn,
                  CASE
                    WHEN to_regprocedure('public.runtime_app_state_load(text)') IS NOT NULL
                    THEN has_function_privilege(current_user, 'public.runtime_app_state_load(text)', 'EXECUTE')
@@ -803,7 +812,13 @@ export async function createPostgresFocusDatabase<TState>(params: {
                      WHEN to_regprocedure('public.auth_create_login_session(text, text, text, text, boolean, timestamp with time zone, timestamp with time zone, bigint, text)') IS NOT NULL
                      THEN has_function_privilege(current_user, 'public.auth_create_login_session(text, text, text, text, boolean, timestamp with time zone, timestamp with time zone, bigint, text)', 'EXECUTE')
                      ELSE FALSE
-                   END AS can_relational_mfa`
+                   END AS can_relational_mfa,
+                   CASE WHEN to_regprocedure('public.auth_login_rate_limit_status(text, text)') IS NOT NULL
+                     THEN has_function_privilege(current_user, 'public.auth_login_rate_limit_status(text, text)', 'EXECUTE') ELSE FALSE END AS can_login_rate_status,
+                   CASE WHEN to_regprocedure('public.auth_login_rate_limit_failure(text, text)') IS NOT NULL
+                     THEN has_function_privilege(current_user, 'public.auth_login_rate_limit_failure(text, text)', 'EXECUTE') ELSE FALSE END AS can_login_rate_failure,
+                   CASE WHEN to_regprocedure('public.auth_login_rate_limit_clear_email(text)') IS NOT NULL
+                     THEN has_function_privilege(current_user, 'public.auth_login_rate_limit_clear_email(text)', 'EXECUTE') ELSE FALSE END AS can_login_rate_clear`
             );
             const row = catRes.rows[0];
             migrationVersion =
@@ -816,14 +831,20 @@ export async function createPostgresFocusDatabase<TState>(params: {
                row.has_session_renewal_fn === true &&
                row.can_session_renew === true &&
                row.has_relational_mfa_fn === true &&
-               row.can_relational_mfa === true
-                 ? 17
+               row.can_relational_mfa === true &&
+               row.has_login_rate_status_fn === true &&
+               row.can_login_rate_status === true &&
+               row.has_login_rate_failure_fn === true &&
+               row.can_login_rate_failure === true &&
+               row.has_login_rate_clear_fn === true &&
+               row.can_login_rate_clear === true
+                 ? 18
                 : null;
           } catch {
             migrationVersion = null;
           }
         } else {
-          // Do not interpret unrelated database errors as proof that Migration 017 exists.
+          // Do not interpret unrelated database errors as proof that Migration 018 exists.
           migrationVersion = null;
         }
       }
