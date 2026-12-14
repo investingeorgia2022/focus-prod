@@ -209,6 +209,8 @@ describe('Production server & external PostgreSQL readiness', () => {
         revision,
         ...(pingOk ? {} : { error: 'simulated outage' }),
       }),
+      queryLoginRateLimit: async () =>
+        ({ rows: [{ allowed: true, retry_after_seconds: 0 }], rowCount: 1 }) as never,
       close: async () => undefined,
     };
 
