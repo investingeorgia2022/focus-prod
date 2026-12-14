@@ -294,6 +294,52 @@ describe('Enterprise SaaS Onboarding, Access Codes, Role Transitions & Granular 
       assert.equal(bootRes.status, 201);
       const rootToken = bootRes.data.token;
 
+      // Platform-created organization administrators receive an auditable 100-FocusCoin opening grant.
+      const provisionedOrg = await apiJson<{
+        invitation: { token: string; userId: string };
+        createdOrganizationId: string;
+      }>(srv.baseUrl, '/api/owner/subscriptions', {
+        method: 'POST',
+        token: rootToken,
+        body: {
+          organizationName: 'Ledger Audit Workspace',
+          domain: 'work',
+          adminName: 'Ledger Audit Admin',
+          adminEmail: 'ledger.admin@audit-workspace.io',
+          planName: 'FOCUS Rewards Enterprise',
+          planTier: 'enterprise',
+          billingCycle: 'monthly',
+          monthlyPriceUsd: 0,
+          seatLimit: 25,
+          status: 'active',
+          paymentStatus: 'paid',
+        },
+      });
+      assert.equal(provisionedOrg.status, 201);
+      assert.ok(provisionedOrg.data.invitation.token);
+
+      const provisionedAdmin = await apiJson<{
+        workspace: {
+          currentUser: { id: string; coinsBalance: number };
+          myLedger: Array<{ userId: string; entryType: string; source: string; amount: number; actorId: string }>;
+        };
+      }>(srv.baseUrl, '/api/auth/invitations/accept', {
+        method: 'POST',
+        body: {
+          token: provisionedOrg.data.invitation.token,
+          password: 'LedgerAdminPassword#2026!',
+        },
+      });
+      assert.equal(provisionedAdmin.status, 200);
+      const provisionedWelcome = provisionedAdmin.data.workspace.myLedger.filter((entry) => entry.source === 'welcome_bonus');
+      assert.equal(provisionedWelcome.length, 1);
+      assert.equal(provisionedWelcome[0].userId, provisionedAdmin.data.workspace.currentUser.id);
+      assert.equal(provisionedWelcome[0].entryType, 'credit');
+      assert.equal(provisionedWelcome[0].amount, 100);
+      assert.equal(provisionedWelcome[0].amount, provisionedAdmin.data.workspace.currentUser.coinsBalance);
+      const rootIdentity = await apiJson<{ currentUser: { id: string } }>(srv.baseUrl, '/api/workspace', { token: rootToken });
+      assert.equal(provisionedWelcome[0].actorId, rootIdentity.data.currentUser.id);
+
       // Step-up is required before generating BIZ- invite
       const noStepUp = await apiJson<{ error: string }>(srv.baseUrl, '/api/platform/business-invitations', {
         method: 'POST',
