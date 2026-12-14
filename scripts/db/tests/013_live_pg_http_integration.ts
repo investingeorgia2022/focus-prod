@@ -5,7 +5,7 @@
  * Exercises the real Express HTTP server (`createFocusAppWithStore`) backed by
  * the real PostgreSQL store (`createPostgresFocusDatabase`) against an isolated,
  * disposable PostgreSQL 16 database initialized with `scripts/db/bootstrap_roles.sql`
- * and migrations `001`–`017`.
+ * and migrations `001`–`018`.
  *
  * Architectural boundary:
  *   - The Express runtime currently persists state via `public.focus_runtime_state`
@@ -303,12 +303,12 @@ describe(`Stage 2B.7.1 Live PostgreSQL 16 HTTP Integration (${validatedDbName})`
     assert.equal(readyRes.data.storage.mode, 'rpc');
     assert.ok(readyRes.data.storage.revision >= 1);
 
-    // Verify migrations 001..017 applied directly in schema_migrations
+    // Verify migrations 001..018 applied directly in schema_migrations
     const migRes = await adminPool.query<{ max_ver: number; count: string }>(
       'SELECT MAX(version)::int AS max_ver, COUNT(*)::text AS count FROM public.schema_migrations'
     );
-    assert.equal(migRes.rows[0]?.max_ver, 17);
-    assert.equal(Number(migRes.rows[0]?.count), 17);
+    assert.equal(migRes.rows[0]?.max_ver, 18);
+    assert.equal(Number(migRes.rows[0]?.count), 18);
 
     // A3: Simulate genuine PostgreSQL unavailability via pg_ctl stop -> 503 -> pg_ctl start recovery
     if (PG_DATA_DIR) {
