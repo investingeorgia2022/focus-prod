@@ -37,6 +37,12 @@ function createInitialTestState(): TestState {
 class FaultInjectablePgBacking {
   rows = new Map<string, InMemoryPgRow>();
   writeAttempts = 0;
+  loginRateLimitStatusAllowed = true;
+  loginRateLimitFailureAllowed = true;
+  loginRateLimitStatusChecks = 0;
+  loginRateLimitFailureChecks = 0;
+  loginRateLimitClearChecks = 0;
+  loginRateLimitQueryError: Error | null = null;
   private queuedWriteRules: Array<{
     failError?: Error;
     gate?: Promise<void>;
@@ -62,6 +68,26 @@ class FaultInjectablePgBacking {
   createPoolFactory(): () => PostgresPoolLike {
     return () => {
       const executeQuery = async (text: string, values?: unknown[]) => {
+        if (text.includes('auth_login_rate_limit_status')) {
+          this.loginRateLimitStatusChecks += 1;
+          if (this.loginRateLimitQueryError) throw this.loginRateLimitQueryError;
+          return {
+            rows: [{ allowed: this.loginRateLimitStatusAllowed, retry_after_seconds: 60 }],
+            rowCount: 1,
+          } as never;
+        }
+        if (text.includes('auth_login_rate_limit_failure')) {
+          this.loginRateLimitFailureChecks += 1;
+          if (this.loginRateLimitQueryError) throw this.loginRateLimitQueryError;
+          return {
+            rows: [{ allowed: this.loginRateLimitFailureAllowed, retry_after_seconds: 60 }],
+            rowCount: 1,
+          } as never;
+        }
+        if (text.includes('auth_login_rate_limit_clear_email')) {
+          this.loginRateLimitClearChecks += 1;
+          return { rows: [{ cleared: true }], rowCount: 1 } as never;
+        }
         if (text.includes('SELECT 1 AS ok')) {
           return { rows: [{ ok: 1 }], rowCount: 1 } as never;
         }
@@ -441,6 +467,7 @@ describe('Stage 2B.8.2 — Pilot Hardening Regression Suite', () => {
   it('05. HTTP responses never report 200/201 after PG persistence failure and rollback state safely', async () => {
     process.env.NODE_ENV = 'production';
     process.env.AUTH_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
+    process.env.AUTH_RATE_LIMIT_SECRET = crypto.randomBytes(32).toString('hex');
     process.env.ALLOW_CUSTOM_ROOT_BOOTSTRAP_EMAIL = 'true';
 
     const pgBacking = new FaultInjectablePgBacking();
@@ -682,6 +709,7 @@ describe('Stage 2B.8.2 — Pilot Hardening Regression Suite', () => {
   it('08. HTTP request returns 503 when an updateSync write fails before res.json (even after a different request succeeds)', async () => {
     process.env.NODE_ENV = 'production';
     process.env.AUTH_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
+    process.env.AUTH_RATE_LIMIT_SECRET = crypto.randomBytes(32).toString('hex');
     process.env.ALLOW_CUSTOM_ROOT_BOOTSTRAP_EMAIL = 'true';
 
     const pgBacking = new FaultInjectablePgBacking();
@@ -787,4 +815,71 @@ describe('Stage 2B.8.2 — Pilot Hardening Regression Suite', () => {
       await pgDb.close();
     }
   });
+
+  it('09. Active PostgreSQL login route fails closed, blocks throttled attempts, and records failed credentials', async () => {
+    process.env.NODE_ENV = 'production';
+    process.env.AUTH_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
+    process.env.AUTH_RATE_LIMIT_SECRET = crypto.randomBytes(32).toString('hex');
+
+    const pgBacking = new FaultInjectablePgBacking();
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'focus-pg-login-limit-'));
+    tempDirs.push(tmpDir);
+    const pgDb = await createPostgresFocusDatabase({
+      connectionString: 'postgresql://app:pw@127.0.0.1:5432/focus',
+      createInitialState: createInitialFocusDatabase,
+      backupDir: tmpDir,
+      poolFactory: pgBacking.createPoolFactory(),
+    });
+    const app = createFocusAppWithStore(pgDb);
+    await pgDb.flush();
+    const server = app.listen(0, '127.0.0.1');
+    await new Promise<void>((resolve, reject) => {
+      server.once('listening', resolve);
+      server.once('error', reject);
+    });
+
+    try {
+      const addr = server.address();
+      assert.ok(addr && typeof addr === 'object');
+      const baseUrl = `http://127.0.0.1:${addr.port}`;
+      const attempt = (email: string) => fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: baseUrl },
+        body: JSON.stringify({ email, password: 'DefinitelyWrong#2026!' }),
+      });
+
+      // A rejected credential attempt is counted in PostgreSQL and remains a 401
+      const invalid = await attempt('missing-user@rate-limit.example');
+      assert.equal(invalid.status, 401);
+      assert.equal(pgBacking.loginRateLimitStatusChecks, 1);
+      assert.equal(pgBacking.loginRateLimitFailureChecks, 1);
+
+      // A PostgreSQL decision that the identity is already throttled blocks before auth
+      pgBacking.loginRateLimitStatusAllowed = false;
+      const blocked = await attempt('blocked-user@rate-limit.example');
+      assert.equal(blocked.status, 429);
+      assert.equal(((await blocked.json()) as { error: string }).error, 'AUTH_RATE_LIMITED');
+      assert.equal(pgBacking.loginRateLimitFailureChecks, 1, 'Blocked attempts must not be re-counted as credential failures');
+
+      // A database outage must fail closed rather than falling back to unprotected login
+      pgBacking.loginRateLimitStatusAllowed = true;
+      pgBacking.loginRateLimitQueryError = new Error('Simulated rate-limit database outage');
+      const unavailable = await attempt('db-error-user@rate-limit.example');
+      assert.equal(unavailable.status, 503);
+      assert.equal(((await unavailable.json()) as { error: string }).error, 'AUTH_RATE_LIMIT_UNAVAILABLE');
+
+      // Reaching the threshold while recording a failed attempt is also returned as 429
+      pgBacking.loginRateLimitQueryError = null;
+      pgBacking.loginRateLimitFailureAllowed = false;
+      const threshold = await attempt('threshold-user@rate-limit.example');
+      assert.equal(threshold.status, 429);
+      assert.equal(((await threshold.json()) as { error: string }).error, 'AUTH_RATE_LIMITED');
+      assert.equal(pgBacking.loginRateLimitFailureChecks, 2);
+      assert.equal(pgBacking.loginRateLimitClearChecks, 0, 'Failed sign-ins must never clear throttling state');
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await pgDb.close();
+    }
+  });
+
 });

@@ -107,7 +107,7 @@ async function main() {
     );
     assert.equal(ready.data.storage?.engine, 'postgresql');
     assert.equal(ready.data.storage?.mode, 'rpc');
-    assert.equal(ready.data.storage?.migrationVersion, 15);
+    assert.equal(ready.data.storage?.migrationVersion, 18);
     assert.equal(ready.data.setupRequired, true);
 
     const bootstrap = await fetchJson('/api/auth/bootstrap-admin', {
@@ -192,7 +192,7 @@ async function main() {
     );
     assert.equal(ready.data.storage?.engine, 'postgresql');
     assert.equal(ready.data.storage?.mode, 'rpc');
-    assert.equal(ready.data.storage?.migrationVersion, 15);
+    assert.equal(ready.data.storage?.migrationVersion, 18);
     console.log('[ci-verify] after-pg-up: /api/health/ready recovered cleanly to 200.');
     return;
   }

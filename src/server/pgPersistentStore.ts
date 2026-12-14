@@ -121,6 +121,10 @@ export interface PostgresJsonDatabase<TState> extends PersistentStateStore<TStat
   hasRequestPendingWrites?(): boolean;
   flushRequestWrites?(): Promise<void>;
   ping(): Promise<PostgresDatabaseHealth>;
+  queryLoginRateLimit<T extends pg.QueryResultRow = pg.QueryResultRow>(
+    text: string,
+    values?: unknown[]
+  ): Promise<pg.QueryResult<T>>;
   close(): Promise<void>;
 }
 
@@ -760,7 +764,7 @@ export async function createPostgresFocusDatabase<TState>(params: {
         migrationVersion = verRes.rows[0]?.max_ver ?? null;
       } catch (migErr) {
         // Runtime roles (e.g. focus_app_service) intentionally lack schema_migrations SELECT privilege (SQLSTATE 42501).
-        // Only on 42501, probe PostgreSQL system catalogs using the same runtime pool to verify Migration 015 artifacts.
+        // Only on 42501, probe PostgreSQL system catalogs using the same runtime pool to verify Migration 018 artifacts.
         const sqlState =
           migErr && typeof migErr === 'object' && 'code' in migErr
             ? String((migErr as { code?: unknown }).code ?? '')
@@ -773,11 +777,26 @@ export async function createPostgresFocusDatabase<TState>(params: {
               has_save_fn: boolean | null;
               can_load: boolean | null;
               can_save: boolean | null;
+              has_session_renewal_fn: boolean | null;
+              can_session_renew: boolean | null;
+              has_relational_mfa_fn: boolean | null;
+              can_relational_mfa: boolean | null;
+              has_login_rate_status_fn: boolean | null;
+              can_login_rate_status: boolean | null;
+              has_login_rate_failure_fn: boolean | null;
+              can_login_rate_failure: boolean | null;
+              has_login_rate_clear_fn: boolean | null;
+              can_login_rate_clear: boolean | null;
             }>(
               `SELECT
                  (to_regclass('public.focus_runtime_state') IS NOT NULL) AS has_state_table,
                  (to_regprocedure('public.runtime_app_state_load(text)') IS NOT NULL) AS has_load_fn,
                  (to_regprocedure('public.runtime_app_state_save(text, bigint, jsonb)') IS NOT NULL) AS has_save_fn,
+                 (to_regprocedure('public.auth_renew_own_session()') IS NOT NULL) AS has_session_renewal_fn,
+                 (to_regprocedure('public.auth_create_login_session(text, text, text, text, boolean, timestamp with time zone, timestamp with time zone, bigint, text)') IS NOT NULL) AS has_relational_mfa_fn,
+                 (to_regprocedure('public.auth_login_rate_limit_status(text, text)') IS NOT NULL) AS has_login_rate_status_fn,
+                 (to_regprocedure('public.auth_login_rate_limit_failure(text, text)') IS NOT NULL) AS has_login_rate_failure_fn,
+                 (to_regprocedure('public.auth_login_rate_limit_clear_email(text)') IS NOT NULL) AS has_login_rate_clear_fn,
                  CASE
                    WHEN to_regprocedure('public.runtime_app_state_load(text)') IS NOT NULL
                    THEN has_function_privilege(current_user, 'public.runtime_app_state_load(text)', 'EXECUTE')
@@ -787,7 +806,23 @@ export async function createPostgresFocusDatabase<TState>(params: {
                    WHEN to_regprocedure('public.runtime_app_state_save(text, bigint, jsonb)') IS NOT NULL
                    THEN has_function_privilege(current_user, 'public.runtime_app_state_save(text, bigint, jsonb)', 'EXECUTE')
                    ELSE FALSE
-                 END AS can_save`
+                 END AS can_save,
+                  CASE
+                    WHEN to_regprocedure('public.auth_renew_own_session()') IS NOT NULL
+                    THEN has_function_privilege(current_user, 'public.auth_renew_own_session()', 'EXECUTE')
+                    ELSE FALSE
+                  END AS can_session_renew,
+                   CASE
+                     WHEN to_regprocedure('public.auth_create_login_session(text, text, text, text, boolean, timestamp with time zone, timestamp with time zone, bigint, text)') IS NOT NULL
+                     THEN has_function_privilege(current_user, 'public.auth_create_login_session(text, text, text, text, boolean, timestamp with time zone, timestamp with time zone, bigint, text)', 'EXECUTE')
+                     ELSE FALSE
+                   END AS can_relational_mfa,
+                   CASE WHEN to_regprocedure('public.auth_login_rate_limit_status(text, text)') IS NOT NULL
+                     THEN has_function_privilege(current_user, 'public.auth_login_rate_limit_status(text, text)', 'EXECUTE') ELSE FALSE END AS can_login_rate_status,
+                   CASE WHEN to_regprocedure('public.auth_login_rate_limit_failure(text, text)') IS NOT NULL
+                     THEN has_function_privilege(current_user, 'public.auth_login_rate_limit_failure(text, text)', 'EXECUTE') ELSE FALSE END AS can_login_rate_failure,
+                   CASE WHEN to_regprocedure('public.auth_login_rate_limit_clear_email(text)') IS NOT NULL
+                     THEN has_function_privilege(current_user, 'public.auth_login_rate_limit_clear_email(text)', 'EXECUTE') ELSE FALSE END AS can_login_rate_clear`
             );
             const row = catRes.rows[0];
             migrationVersion =
@@ -796,14 +831,24 @@ export async function createPostgresFocusDatabase<TState>(params: {
               row.has_load_fn === true &&
               row.has_save_fn === true &&
               row.can_load === true &&
-              row.can_save === true
-                ? 15
+              row.can_save === true &&
+               row.has_session_renewal_fn === true &&
+               row.can_session_renew === true &&
+               row.has_relational_mfa_fn === true &&
+               row.can_relational_mfa === true &&
+               row.has_login_rate_status_fn === true &&
+               row.can_login_rate_status === true &&
+               row.has_login_rate_failure_fn === true &&
+               row.can_login_rate_failure === true &&
+               row.has_login_rate_clear_fn === true &&
+               row.can_login_rate_clear === true
+                 ? 18
                 : null;
           } catch {
             migrationVersion = null;
           }
         } else {
-          // Do not interpret unrelated database errors as proof that Migration 015 exists.
+          // Do not interpret unrelated database errors as proof that Migration 018 exists.
           migrationVersion = null;
         }
       }
@@ -950,6 +995,24 @@ export async function createPostgresFocusDatabase<TState>(params: {
       .sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
   };
 
+  const queryLoginRateLimit = <T extends pg.QueryResultRow = pg.QueryResultRow>(
+    text: string,
+    values: unknown[] = []
+  ): Promise<pg.QueryResult<T>> => {
+    const normalized = text.replace(/\s+/g, ' ').trim();
+    const statusOrFailure =
+      /^SELECT allowed, retry_after_seconds FROM public\.auth_login_rate_limit_(?:status|failure)\(\$1, \$2\)$/;
+    const clearEmail =
+      /^SELECT public\.auth_login_rate_limit_clear_email\(\$1\) AS cleared$/;
+    if (
+      (statusOrFailure.test(normalized) && values.length === 2) ||
+      (clearEmail.test(normalized) && values.length === 1)
+    ) {
+      return pool.query<T>(text, values);
+    }
+    throw new Error('PostgreSQL store rejected an unsupported login rate-limit query.');
+  };
+
   const close = async (): Promise<void> => {
     try {
       while (drainPromise || syncJobs.length > 0 || txJobs.length > 0) {
@@ -978,6 +1041,7 @@ export async function createPostgresFocusDatabase<TState>(params: {
     hasRequestPendingWrites,
     flushRequestWrites,
     ping,
+    queryLoginRateLimit,
     close,
   };
 }

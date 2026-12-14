@@ -80,6 +80,7 @@ jobs:
           PG_APP_PW="$(openssl rand -hex 24)"
           PG_WEBHOOK_PW="$(openssl rand -hex 24)"
           CI_SESSION_SECRET="$(openssl rand -hex 32)"
+          CI_RATE_LIMIT_SECRET="$(openssl rand -hex 32)"
           CI_ROOT_PW="CiRoot#$(openssl rand -hex 12)!"
           CI_OWNER_PW="CiOwner#$(openssl rand -hex 12)!"
 
@@ -89,6 +90,7 @@ jobs:
             "$PG_APP_PW" \
             "$PG_WEBHOOK_PW" \
             "$CI_SESSION_SECRET" \
+            "$CI_RATE_LIMIT_SECRET" \
             "$CI_ROOT_PW" \
             "$CI_OWNER_PW"; do
             echo "::add-mask::${secret_val}"
@@ -100,6 +102,7 @@ jobs:
             echo "PG_APP_PW=${PG_APP_PW}"
             echo "PG_WEBHOOK_PW=${PG_WEBHOOK_PW}"
             echo "CI_SESSION_SECRET=${CI_SESSION_SECRET}"
+            echo "CI_RATE_LIMIT_SECRET=${CI_RATE_LIMIT_SECRET}"
             echo "CI_ROOT_PW=${CI_ROOT_PW}"
             echo "CI_OWNER_PW=${CI_OWNER_PW}"
             echo "DATABASE_URL_ADMIN=postgresql://postgres:${PG_SUPER_PW}@127.0.0.1:${PG_PORT}/${FOCUS_TEST_DB_NAME}"
@@ -131,7 +134,7 @@ jobs:
           docker logs "${CI_PG_CONTAINER}" || true
           exit 1
 
-      - name: Bootstrap PG roles, apply migrations 001-015 as migration-only role & verify checksums
+      - name: Bootstrap PG roles, apply migrations 001-018 as migration-only role & verify checksums
         run: |
           set -euo pipefail
           docker exec -e "PGPASSWORD=${PG_SUPER_PW}" -i "${CI_PG_CONTAINER}" \
@@ -152,8 +155,8 @@ jobs:
             psql -U postgres -d "${FOCUS_TEST_DB_NAME}" -Atqc \
             "SELECT COUNT(*)::text || ':' || COALESCE(MIN(version),0)::text || ':' || COALESCE(MAX(version),0)::text FROM public.schema_migrations;")"
           echo "schema_migrations summary: ${MIG_SUMMARY}"
-          if [ "${MIG_SUMMARY}" != "15:1:15" ]; then
-            echo "ERROR: Expected 15 contiguous migrations (15:1:15), got ${MIG_SUMMARY}"
+          if [ "${MIG_SUMMARY}" != "18:1:18" ]; then
+            echo "ERROR: Expected 18 contiguous migrations (18:1:18), got ${MIG_SUMMARY}"
             exit 1
           fi
 
@@ -165,6 +168,34 @@ jobs:
           docker exec -e "PGPASSWORD=${PG_SUPER_PW}" -i "${CI_PG_CONTAINER}" \
             psql -U postgres -d "${FOCUS_TEST_DB_NAME}" -v ON_ERROR_STOP=1 \
             < scripts/db/tests/010_stage2b1_security_validation.sql
+
+      - name: Run PostgreSQL 16 Stage 2B.9.5 platform aggregate privacy tests (014)
+        run: |
+          set -euo pipefail
+          docker exec -e "PGPASSWORD=${PG_SUPER_PW}" -i "${CI_PG_CONTAINER}" \
+            psql -U postgres -d "${FOCUS_TEST_DB_NAME}" -v ON_ERROR_STOP=1 \
+            < scripts/db/tests/014_stage2b95_platform_aggregate_privacy.sql
+
+      - name: Run PostgreSQL 16 Stage 2B.9.9 relational Remember Me renewal tests (015)
+        run: |
+          set -euo pipefail
+          docker exec -e "PGPASSWORD=${PG_SUPER_PW}" -i "${CI_PG_CONTAINER}" \
+            psql -U postgres -d "${FOCUS_TEST_DB_NAME}" -v ON_ERROR_STOP=1 \
+            < scripts/db/tests/015_stage2b97_relational_auth_session.sql
+
+      - name: Run PostgreSQL 16 Stage 2B.9.12 atomic relational MFA enforcement tests (017)
+        run: |
+          set -euo pipefail
+          docker exec -e "PGPASSWORD=${PG_SUPER_PW}" -i "${CI_PG_CONTAINER}" \
+            psql -U postgres -d "${FOCUS_TEST_DB_NAME}" -v ON_ERROR_STOP=1 \
+            < scripts/db/tests/017_stage2b912_atomic_relational_mfa_enforcement.sql
+
+      - name: Run PostgreSQL 16 Stage 2B.9.13 durable login throttling tests (018)
+        run: |
+          set -euo pipefail
+          docker exec -e "PGPASSWORD=${PG_SUPER_PW}" -i "${CI_PG_CONTAINER}" \
+            psql -U postgres -d "${FOCUS_TEST_DB_NAME}" -v ON_ERROR_STOP=1 \
+            < scripts/db/tests/018_stage2b913_durable_login_rate_limits.sql
 
       - name: Run live PostgreSQL 16 HTTP integration test suite (013)
         env:
@@ -190,6 +221,7 @@ jobs:
             -e ALLOW_CUSTOM_ROOT_BOOTSTRAP_EMAIL=true \
             -e ROOT_PLATFORM_OWNER_EMAIL=ci-root@focus-ci.local \
             -e "AUTH_SESSION_SECRET=${CI_SESSION_SECRET}" \
+            -e "AUTH_RATE_LIMIT_SECRET=${CI_RATE_LIMIT_SECRET}" \
             -e "DATABASE_URL=${DATABASE_URL_APP}" \
             "${CI_IMAGE_TAG}"
 
@@ -225,6 +257,7 @@ jobs:
             -e ALLOW_CUSTOM_ROOT_BOOTSTRAP_EMAIL=true \
             -e ROOT_PLATFORM_OWNER_EMAIL=ci-root@focus-ci.local \
             -e "AUTH_SESSION_SECRET=${CI_SESSION_SECRET}" \
+            -e "AUTH_RATE_LIMIT_SECRET=${CI_RATE_LIMIT_SECRET}" \
             -e "DATABASE_URL=${DATABASE_URL_APP}" \
             "${CI_IMAGE_TAG}"
 

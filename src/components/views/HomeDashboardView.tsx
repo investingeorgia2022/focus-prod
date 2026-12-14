@@ -112,6 +112,7 @@ export function HomeDashboardView({
   const ext = APP_EXTENDED_COPY[locale];
   const { workspace, weeklyTrend } = useFocusApp();
   const [logoError, setLogoError] = useState(false);
+  const [showAllCoinHistory, setShowAllCoinHistory] = useState(false);
 
   const user = workspace?.currentUser;
   const org = workspace?.organization;
@@ -123,41 +124,8 @@ export function HomeDashboardView({
     return msgs[idx];
   }, [t.ui.homeDashboard.motivationalMessages, user?.streakDays, user?.todayFocusedMinutes]);
 
-  if (!user || !org) {
-    return (
-      <div className={embedded ? 'py-6' : 'mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8'}>
-        <div className="h-48 animate-pulse rounded-2xl bg-[#E2DED5] dark:bg-[#141414]" />
-      </div>
-    );
-  }
-
-  const localizedOrg = localizeOrganization(org, locale);
-  const pa = workspace.personalAnalytics;
-  const dailyPercent = Math.min(
-    100,
-    pa?.dailyGoalCompletionPct ??
-      (user.todayFocusedMinutes / Math.max(1, user.preferences.dailyGoalMinutes)) * 100
-  );
-  const weeklyPercent = Math.min(
-    100,
-    pa?.weeklyGoalCompletionPct ??
-      (user.weeklyFocusedMinutes / Math.max(1, user.preferences.weeklyGoalMinutes)) * 100
-  );
-  const xpIntoLevel = user.xpPoints % 300;
-  const maxChartMin = Math.max(
-    user.preferences.dailyGoalMinutes,
-    ...weeklyTrend.map((pt) => pt.focusedMinutes)
-  );
-
-  const baselineMinutes = pa?.verifiedMinutesPreviousWeekBaseline ?? 0;
-  const thisWeekMinutes = pa?.verifiedMinutesThisWeek ?? user.weeklyFocusedMinutes;
-  const maxBaselineBar = Math.max(1, baselineMinutes, thisWeekMinutes);
-  const deltaPct = pa?.selfComparisonDeltaPct ?? 0;
-  const streaksEnabled = org.featuresConfig?.streaksEnabled !== false;
-  const openTasksCount = pa?.tasksPendingCount ?? 0;
-  const doneTasksCount = pa?.tasksCompletedCount ?? 0;
-
   const availableCorporateBenefits = useMemo(() => {
+    if (!user) return [];
     const nowMs = Date.now();
     const isAdminUser =
       user.role === 'work:manager' ||
@@ -196,7 +164,47 @@ export function HomeDashboardView({
         return a.coinCost - b.coinCost;
       })
       .slice(0, 4);
-  }, [user.id, user.role, user.structureId, workspace?.storeItems]);
+  }, [user?.id, user?.role, user?.structureId, workspace?.storeItems]);
+
+  if (!user || !org) {
+    return (
+      <div className={embedded ? 'py-6' : 'mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8'}>
+        <div className="h-48 animate-pulse rounded-2xl bg-[#E2DED5] dark:bg-[#141414]" />
+      </div>
+    );
+  }
+
+  const localizedOrg = localizeOrganization(org, locale);
+  const pa = workspace.personalAnalytics;
+  const dailyPercent = Math.min(
+    100,
+    pa?.dailyGoalCompletionPct ??
+      (user.todayFocusedMinutes / Math.max(1, user.preferences.dailyGoalMinutes)) * 100
+  );
+  const weeklyPercent = Math.min(
+    100,
+    pa?.weeklyGoalCompletionPct ??
+      (user.weeklyFocusedMinutes / Math.max(1, user.preferences.weeklyGoalMinutes)) * 100
+  );
+  const xpIntoLevel = user.xpPoints % 300;
+  const maxChartMin = Math.max(
+    user.preferences.dailyGoalMinutes,
+    ...weeklyTrend.map((pt) => pt.focusedMinutes)
+  );
+
+  const baselineMinutes = pa?.verifiedMinutesPreviousWeekBaseline ?? 0;
+  const thisWeekMinutes = pa?.verifiedMinutesThisWeek ?? user.weeklyFocusedMinutes;
+  const maxBaselineBar = Math.max(1, baselineMinutes, thisWeekMinutes);
+  const personalCoinHistory = workspace.myLedger
+    .filter((entry) => entry.userId === user.id)
+    .slice()
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  const deltaPct = pa?.selfComparisonDeltaPct ?? 0;
+  const streaksEnabled = org.featuresConfig?.streaksEnabled !== false;
+  const openTasksCount = pa?.tasksPendingCount ?? 0;
+  const doneTasksCount = pa?.tasksCompletedCount ?? 0;
+
+
 
   const quickActions = [
     {
@@ -982,6 +990,86 @@ export function HomeDashboardView({
           </section>
         </div>
       </div>
+
+      {/* Personal FocusCoins Transaction History */}
+      <section className="luxury-card mt-6 rounded-2xl p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2DED5] pb-4 dark:border-white/[0.08]">
+          <div className="flex items-center gap-2">
+            <Receipt className="h-4 w-4 text-[#8B6D1B] dark:text-[#F5C518]" aria-hidden="true" />
+            <h2 className="font-display text-base font-bold text-slate-950 dark:text-white">
+              {isHe ? 'היסטוריית נקודות' : locale === 'ka' ? 'ქულების ისტორია' : 'Points history'}
+            </h2>
+          </div>
+          <span className="text-[11px] text-slate-500 dark:text-[#A3A3A3]">
+            {isHe ? 'כל תנועות הנקודות בחשבון שלך' : locale === 'ka' ? 'ქულების ყველა ოპერაცია თქვენს ანგარიშზე' : 'All points transactions on your account'}
+          </span>
+        </div>
+        {personalCoinHistory.length === 0 ? (
+          <p className="mt-4 rounded-xl border border-dashed border-[#E2DED5] p-4 text-xs text-slate-500 dark:border-white/10 dark:text-[#A3A3A3]">
+            {isHe ? 'עדיין אין תנועות נקודות להצגה.' : locale === 'ka' ? 'ქულების ოპერაციები ჯერ არ არის.' : 'No points transactions yet.'}
+          </p>
+        ) : (
+          <>
+            <div className="mt-2 divide-y divide-[#E2DED5] dark:divide-white/[0.08]">
+              {personalCoinHistory
+                .slice(0, showAllCoinHistory ? personalCoinHistory.length : 8)
+                .map((entry) => {
+                const sourceLabel =
+                  entry.source === 'welcome_bonus'
+                    ? (isHe ? 'מענק הצטרפות' : locale === 'ka' ? 'მისასალმებელი ბონუსი' : 'Welcome bonus')
+                    : entry.source === 'focus_session'
+                    ? (isHe ? 'השלמת סשן מיקוד' : locale === 'ka' ? 'ფოკუს-სესია' : 'Focus session')
+                    : entry.source === 'task_completion'
+                    ? (isHe ? 'השלמת משימה' : locale === 'ka' ? 'დავალების შესრულება' : 'Task completed')
+                    : entry.source === 'challenge_bonus'
+                    ? (isHe ? 'בונוס אתגר' : locale === 'ka' ? 'გამოწვევის ბონუსი' : 'Challenge bonus')
+                    : entry.source === 'reward_redemption'
+                    ? (isHe ? 'מימוש הטבה' : locale === 'ka' ? 'ჯილდოს გამოყენება' : 'Reward redemption')
+                    : entry.source === 'redemption_refund'
+                    ? (isHe ? 'החזר נקודות' : locale === 'ka' ? 'ქულების დაბრუნება' : 'Points refund')
+                    : entry.source === 'bonus_award'
+                    ? (isHe ? 'בונוס שאושר' : locale === 'ka' ? 'დამტკიცებული ბონუსი' : 'Approved bonus')
+                    : entry.source === 'teacher_award'
+                    ? (isHe ? 'הענקת נקודות' : locale === 'ka' ? 'ქულების მინიჭება' : 'Points awarded')
+                    : entry.source === 'teacher_deduct'
+                    ? (isHe ? 'הפחתת נקודות' : locale === 'ka' ? 'ქულების ჩამოჭრა' : 'Points deducted')
+                    : entry.source === 'customer_visit'
+                    ? (isHe ? 'ביקור לקוח' : locale === 'ka' ? 'მომხმარებლის ვიზიტი' : 'Customer visit')
+                    : (isHe ? 'תנועת נקודות' : locale === 'ka' ? 'ქულების ოპერაცია' : 'Points transaction');
+                const isCredit = entry.entryType === 'credit';
+                return (
+                  <div key={entry.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-slate-950 dark:text-white">{sourceLabel}</p>
+                      <p className="mt-0.5 text-[11px] text-slate-500 dark:text-[#A3A3A3]">
+                        {entry.reason || sourceLabel}
+                      </p>
+                      <p className="mt-0.5 text-[10px] text-slate-400 dark:text-[#777]">
+                        {new Date(entry.createdAt).toLocaleString(locale === 'he' ? 'he-IL' : locale === 'ka' ? 'ka-GE' : 'en-US')}
+                        {entry.actorName ? ` · ${isHe ? 'על ידי' : locale === 'ka' ? 'ავტორი' : 'by'} ${entry.actorName}` : ''}
+                      </p>
+                    </div>
+                    <span className={`shrink-0 font-mono text-sm font-bold tabular-nums ${isCredit ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
+                      {isCredit ? '+' : '−'}{entry.amount.toLocaleString()} FC
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+            {personalCoinHistory.length > 8 && (
+              <button
+                type="button"
+                onClick={() => setShowAllCoinHistory((current) => !current)}
+                className="mt-3 min-h-[38px] rounded-xl border border-[#D4AF37]/40 px-4 text-xs font-semibold text-[#8B6D1B] transition-colors hover:bg-[#D4AF37]/10 dark:text-[#FFE26A]"
+              >
+                {showAllCoinHistory
+                  ? (isHe ? 'הצג פחות' : locale === 'ka' ? 'ნაკლების ჩვენება' : 'Show less')
+                  : (isHe ? 'הצג את כל ההיסטוריה' : locale === 'ka' ? 'სრული ისტორიის ნახვა' : 'View full history')}
+              </button>
+            )}
+          </>
+        )}
+      </section>
 
       {/* Private Performance Goals & Approved Bonuses */}
       <div className="mt-6">

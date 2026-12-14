@@ -8994,6 +8994,26 @@ export class FocusBackendService {
       };
       db.users.push(newUser);
 
+      // Keep invitation-created welcome balances represented in the employee's
+      // personal ledger, just like self-registration welcome bonuses.
+      if (
+        (newUser.domain === 'school' || newUser.domain === 'work') &&
+        newUser.coinsBalance > 0
+      ) {
+        appendLedger(db, {
+          organizationId: org.id,
+          domain: newUser.domain,
+          userId: newUser.id,
+          userName: newUser.displayName,
+          entryType: 'credit',
+          source: 'welcome_bonus',
+          amount: newUser.coinsBalance,
+          reason: `Welcome gift at ${org.name}`,
+          actorId: actor.id,
+          actorName: actor.displayName,
+        });
+      }
+
       const rawToken = generateOpaqueToken(24);
       const expiresAt = new Date(Date.now() + INVITATION_TTL_MS).toISOString();
       const invRecord: InvitationRecord = {
@@ -11841,6 +11861,19 @@ export class FocusBackendService {
           calmVisualDefault: false,
         },
         createdAt: now,
+      });
+
+      appendLedger(db, {
+        organizationId: org.id,
+        domain: org.domain,
+        userId: adminUserId,
+        userName: adminName,
+        entryType: 'credit',
+        source: 'welcome_bonus',
+        amount: 100,
+        reason: 'Initial organization administrator welcome grant',
+        actorId: actor.id,
+        actorName: actor.displayName,
       });
 
       let invitation: { userId: string; email: string; token: string; expiresAt: string } | undefined;
@@ -17949,6 +17982,20 @@ export class FocusBackendService {
           createdAt: nowIso,
         };
         db.users.push(ownerUser);
+
+        const inviteCreator = db.users.find((u) => u.id === inv.createdById);
+        appendLedger(db, {
+          organizationId: boundOrg.id,
+          domain: 'work',
+          userId: ownerUser.id,
+          userName: ownerUser.displayName,
+          entryType: 'credit',
+          source: 'welcome_bonus',
+          amount: ownerUser.coinsBalance,
+          reason: 'Business Owner welcome grant via organization-bound invitation',
+          actorId: inviteCreator?.id ?? ownerUser.id,
+          actorName: inviteCreator?.displayName ?? ownerUser.displayName,
+        });
 
         boundOrg.adminName = ownerUser.displayName;
         boundOrg.adminEmail = ownerUser.email;

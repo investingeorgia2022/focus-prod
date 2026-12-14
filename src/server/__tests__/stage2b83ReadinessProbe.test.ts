@@ -14,6 +14,16 @@ interface CatalogProbeRow {
   has_save_fn: boolean | null;
   can_load: boolean | null;
   can_save: boolean | null;
+  has_session_renewal_fn: boolean | null;
+  can_session_renew: boolean | null;
+  has_relational_mfa_fn: boolean | null;
+  can_relational_mfa: boolean | null;
+  has_login_rate_status_fn: boolean | null;
+  can_login_rate_status: boolean | null;
+  has_login_rate_failure_fn: boolean | null;
+  can_login_rate_failure: boolean | null;
+  has_login_rate_clear_fn: boolean | null;
+  can_login_rate_clear: boolean | null;
 }
 
 interface ReadinessMockOptions {
@@ -76,6 +86,10 @@ function createReadinessMockPool(opts: ReadinessMockOptions) {
             has_save_fn: true,
             can_load: true,
             can_save: true,
+            has_session_renewal_fn: true,
+            can_session_renew: true,
+            has_relational_mfa_fn: true,
+            can_relational_mfa: true,
           },
         ],
         rowCount: 1,
@@ -158,7 +172,7 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
     return { pgDb, queriesExecuted };
   }
 
-  it('A1. Positive: SQLSTATE 42501 triggers catalog fallback on runtime pool and returns migrationVersion: 15 when all 5 checks pass', async () => {
+  it('A1. Positive: SQLSTATE 42501 triggers catalog fallback on runtime pool and returns migrationVersion: 18 when all 15 checks pass', async () => {
     const { pgDb, queriesExecuted } = await openDbWithMock({
       schemaMigrationsError: makePgError('permission denied for table schema_migrations', '42501'),
       catalogRow: {
@@ -167,6 +181,16 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
         has_save_fn: true,
         can_load: true,
         can_save: true,
+        has_session_renewal_fn: true,
+        can_session_renew: true,
+        has_relational_mfa_fn: true,
+        can_relational_mfa: true,
+        has_login_rate_status_fn: true,
+        can_login_rate_status: true,
+        has_login_rate_failure_fn: true,
+        can_login_rate_failure: true,
+        has_login_rate_clear_fn: true,
+        can_login_rate_clear: true,
       },
     });
 
@@ -175,7 +199,7 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
       assert.equal(health.ok, true);
       assert.equal(health.engine, 'postgresql');
       assert.equal(health.mode, 'rpc');
-      assert.equal(health.migrationVersion, 15);
+      assert.equal(health.migrationVersion, 18);
       assert.equal(health.error, undefined);
 
       const fallbackQueries = queriesExecuted.filter(
@@ -196,12 +220,18 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
         fallbackQueries[0]!,
         /has_function_privilege\(current_user, 'public\.runtime_app_state_save\(text, bigint, jsonb\)', 'EXECUTE'\)/
       );
+      assert.match(
+        fallbackQueries[0]!,
+        /has_function_privilege\(current_user, 'public\.auth_renew_own_session\(\)', 'EXECUTE'\)/
+      );
+      assert.match(fallbackQueries[0]!, /to_regprocedure\('public\.auth_create_login_session\(/);
+      assert.match(fallbackQueries[0]!, /has_function_privilege\(current_user, 'public\.auth_create_login_session\(/);
     } finally {
       await pgDb.close();
     }
   });
 
-  it('A2. Positive HTTP: GET /api/health/ready returns 200 with migrationVersion: 15 and hides DB details under focus_app_service 42501', async () => {
+  it('A2. Positive HTTP: GET /api/health/ready returns 200 with migrationVersion: 18 and hides DB details under focus_app_service 42501', async () => {
     process.env.NODE_ENV = 'production';
     process.env.AUTH_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
 
@@ -213,6 +243,16 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
         has_save_fn: true,
         can_load: true,
         can_save: true,
+      has_session_renewal_fn: true,
+      can_session_renew: true,
+      has_relational_mfa_fn: true,
+      can_relational_mfa: true,
+      has_login_rate_status_fn: true,
+      can_login_rate_status: true,
+      has_login_rate_failure_fn: true,
+      can_login_rate_failure: true,
+      has_login_rate_clear_fn: true,
+      can_login_rate_clear: true,
       },
     });
 
@@ -239,20 +279,30 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
       assert.equal(body.ok, true);
       assert.equal(body.storage.engine, 'postgresql');
       assert.equal(body.storage.mode, 'rpc');
-      assert.equal(body.storage.migrationVersion, 15);
+      assert.equal(body.storage.migrationVersion, 18);
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
       await pgDb.close();
     }
   });
 
-  it('B1. Negative: returns migrationVersion: null when any of the 5 catalog/privilege checks is false or null', async () => {
+  it('B1. Negative: returns migrationVersion: null when any of the 15 catalog/privilege checks is false or null', async () => {
     const baseTrue: CatalogProbeRow = {
       has_state_table: true,
       has_load_fn: true,
       has_save_fn: true,
       can_load: true,
       can_save: true,
+      has_session_renewal_fn: true,
+      can_session_renew: true,
+      has_relational_mfa_fn: true,
+      can_relational_mfa: true,
+      has_login_rate_status_fn: true,
+      can_login_rate_status: true,
+      has_login_rate_failure_fn: true,
+      can_login_rate_failure: true,
+      has_login_rate_clear_fn: true,
+      can_login_rate_clear: true,
     };
 
     const failingCases: Array<{ label: string; row: CatalogProbeRow }> = [
@@ -261,6 +311,16 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
       { label: 'save function missing', row: { ...baseTrue, has_save_fn: false } },
       { label: 'load EXECUTE privilege missing', row: { ...baseTrue, can_load: false } },
       { label: 'save EXECUTE privilege missing', row: { ...baseTrue, can_save: false } },
+      { label: 'session renewal function missing', row: { ...baseTrue, has_session_renewal_fn: false } },
+      { label: 'session renewal EXECUTE privilege missing', row: { ...baseTrue, can_session_renew: false } },
+      { label: 'relational MFA function missing', row: { ...baseTrue, has_relational_mfa_fn: false } },
+      { label: 'relational MFA EXECUTE privilege missing', row: { ...baseTrue, can_relational_mfa: false } },
+      { label: 'login rate status function missing', row: { ...baseTrue, has_login_rate_status_fn: false } },
+      { label: 'login rate status EXECUTE privilege missing', row: { ...baseTrue, can_login_rate_status: false } },
+      { label: 'login rate failure function missing', row: { ...baseTrue, has_login_rate_failure_fn: false } },
+      { label: 'login rate failure EXECUTE privilege missing', row: { ...baseTrue, can_login_rate_failure: false } },
+      { label: 'login rate clear function missing', row: { ...baseTrue, has_login_rate_clear_fn: false } },
+      { label: 'login rate clear EXECUTE privilege missing', row: { ...baseTrue, can_login_rate_clear: false } },
       { label: 'null catalog column', row: { ...baseTrue, can_save: null } },
     ];
 
@@ -329,6 +389,16 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
           has_save_fn: true,
           can_load: true,
           can_save: true,
+        has_session_renewal_fn: true,
+        can_session_renew: true,
+        has_relational_mfa_fn: true,
+        can_relational_mfa: true,
+        has_login_rate_status_fn: true,
+        can_login_rate_status: true,
+        has_login_rate_failure_fn: true,
+        can_login_rate_failure: true,
+        has_login_rate_clear_fn: true,
+        can_login_rate_clear: true,
         },
       });
       try {
@@ -353,13 +423,13 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
 
   it('C1. Regression: owner-role direct schema_migrations query succeeds without invoking catalog fallback', async () => {
     const { pgDb, queriesExecuted } = await openDbWithMock({
-      schemaMigrationsMaxVer: 15,
+      schemaMigrationsMaxVer: 18,
     });
 
     try {
       const health = await pgDb.ping();
       assert.equal(health.ok, true);
-      assert.equal(health.migrationVersion, 15);
+      assert.equal(health.migrationVersion, 18);
       const fallbackQueries = queriesExecuted.filter((q) =>
         q.includes('public.focus_runtime_state')
       );

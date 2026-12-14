@@ -294,6 +294,52 @@ describe('Enterprise SaaS Onboarding, Access Codes, Role Transitions & Granular 
       assert.equal(bootRes.status, 201);
       const rootToken = bootRes.data.token;
 
+      // Platform-created organization administrators receive an auditable 100-FocusCoin opening grant.
+      const provisionedOrg = await apiJson<{
+        invitation: { token: string; userId: string };
+        createdOrganizationId: string;
+      }>(srv.baseUrl, '/api/owner/subscriptions', {
+        method: 'POST',
+        token: rootToken,
+        body: {
+          organizationName: 'Ledger Audit Workspace',
+          domain: 'work',
+          adminName: 'Ledger Audit Admin',
+          adminEmail: 'ledger.admin@audit-workspace.io',
+          planName: 'FOCUS Rewards Enterprise',
+          planTier: 'enterprise',
+          billingCycle: 'monthly',
+          monthlyPriceUsd: 0,
+          seatLimit: 25,
+          status: 'active',
+          paymentStatus: 'paid',
+        },
+      });
+      assert.equal(provisionedOrg.status, 201);
+      assert.ok(provisionedOrg.data.invitation.token);
+
+      const provisionedAdmin = await apiJson<{
+        workspace: {
+          currentUser: { id: string; coinsBalance: number };
+          myLedger: Array<{ userId: string; entryType: string; source: string; amount: number; actorId: string }>;
+        };
+      }>(srv.baseUrl, '/api/auth/invitations/accept', {
+        method: 'POST',
+        body: {
+          token: provisionedOrg.data.invitation.token,
+          password: 'LedgerAdminPassword#2026!',
+        },
+      });
+      assert.equal(provisionedAdmin.status, 200);
+      const provisionedWelcome = provisionedAdmin.data.workspace.myLedger.filter((entry) => entry.source === 'welcome_bonus');
+      assert.equal(provisionedWelcome.length, 1);
+      assert.equal(provisionedWelcome[0].userId, provisionedAdmin.data.workspace.currentUser.id);
+      assert.equal(provisionedWelcome[0].entryType, 'credit');
+      assert.equal(provisionedWelcome[0].amount, 100);
+      assert.equal(provisionedWelcome[0].amount, provisionedAdmin.data.workspace.currentUser.coinsBalance);
+      const rootIdentity = await apiJson<{ currentUser: { id: string } }>(srv.baseUrl, '/api/workspace', { token: rootToken });
+      assert.equal(provisionedWelcome[0].actorId, rootIdentity.data.currentUser.id);
+
       // Step-up is required before generating BIZ- invite
       const noStepUp = await apiJson<{ error: string }>(srv.baseUrl, '/api/platform/business-invitations', {
         method: 'POST',
@@ -379,6 +425,97 @@ describe('Enterprise SaaS Onboarding, Access Codes, Role Transitions & Granular 
       assert.equal(okBizRedeem.data.workspace.currentUser.role, 'work:owner');
       const heliosToken = okBizRedeem.data.token;
       const heliosOrgId = okBizRedeem.data.workspace.organization.id;
+
+      // Organization-bound Business Owner invitations must ledger their welcome grant.
+      const boundInvite = await apiJson<{ code: string }>(
+        srv.baseUrl,
+        '/api/platform/business-invitations',
+        {
+          method: 'POST',
+          token: rootToken,
+          body: {
+            organizationId: heliosOrgId,
+            intendedEmail: 'second.owner@helios.io',
+            maxUses: 1,
+            expiresInDays: 7,
+          },
+        }
+      );
+      assert.equal(boundInvite.status, 201);
+      const boundOwner = await apiJson<{
+        token: string;
+        workspace: {
+          currentUser: { id: string; coinsBalance: number };
+          myLedger: Array<{ userId: string; entryType: string; source: string; amount: number; actorId: string }>;
+        };
+      }>(srv.baseUrl, '/api/auth/register-with-business-invite', {
+        method: 'POST',
+        body: {
+          codeOrToken: boundInvite.data.code,
+          ownerName: 'Second Owner',
+          email: 'second.owner@helios.io',
+          password: 'SecondOwnerPassword#2026!',
+        },
+      });
+      assert.equal(boundOwner.status, 201);
+      const boundOwnerWelcome = boundOwner.data.workspace.myLedger.filter((entry) => entry.source === 'welcome_bonus');
+      assert.equal(boundOwnerWelcome.length, 1);
+      assert.equal(boundOwnerWelcome[0].userId, boundOwner.data.workspace.currentUser.id);
+      assert.equal(boundOwnerWelcome[0].entryType, 'credit');
+      assert.equal(boundOwnerWelcome[0].amount, boundOwner.data.workspace.currentUser.coinsBalance);
+      const rootWorkspace = await apiJson<{ currentUser: { id: string } }>(srv.baseUrl, '/api/workspace', { token: rootToken });
+      assert.equal(boundOwnerWelcome[0].actorId, rootWorkspace.data.currentUser.id);
+
+      // Invitation-created employee welcome grants must also be represented in the personal ledger.
+      const invitedEmployee = await apiJson<{
+        invitation: { token: string; userId: string };
+      }>(srv.baseUrl, '/api/admin/users', {
+        method: 'POST',
+        token: heliosToken,
+        body: {
+          displayName: 'Invited Ledger Employee',
+          email: 'invited.ledger@helios.io',
+          role: 'work:employee',
+        },
+      });
+      assert.equal(invitedEmployee.status, 201);
+      assert.ok(invitedEmployee.data.invitation.token);
+
+      const acceptedEmployee = await apiJson<{
+        token: string;
+        workspace: {
+          currentUser: { id: string; coinsBalance: number };
+          myLedger: Array<{
+            userId: string;
+            entryType: string;
+            source: string;
+            amount: number;
+            actorId: string;
+          }>;
+        };
+      }>(srv.baseUrl, '/api/auth/invitations/accept', {
+        method: 'POST',
+        body: {
+          token: invitedEmployee.data.invitation.token,
+          password: 'InvitedPassword#2026!',
+        },
+      });
+      assert.equal(acceptedEmployee.status, 200);
+      const invitationWelcomeEntries = acceptedEmployee.data.workspace.myLedger.filter(
+        (entry) => entry.source === 'welcome_bonus'
+      );
+      assert.equal(invitationWelcomeEntries.length, 1);
+      assert.equal(invitationWelcomeEntries[0].userId, acceptedEmployee.data.workspace.currentUser.id);
+      assert.equal(invitationWelcomeEntries[0].entryType, 'credit');
+      assert.equal(
+        invitationWelcomeEntries[0].amount,
+        acceptedEmployee.data.workspace.currentUser.coinsBalance
+      );
+      assert.equal(invitationWelcomeEntries[0].actorId, (await apiJson<{ currentUser: { id: string } }>(
+        srv.baseUrl,
+        '/api/workspace',
+        { token: heliosToken }
+      )).data.currentUser.id);
 
       // Regenerate BIZ- invite invalidates first code and issues a new active invite + code
       const regenBiz = await apiJson<{ invite: { id: string }; code: string }>(
