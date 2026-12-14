@@ -107,7 +107,7 @@ async function main() {
     );
     assert.equal(ready.data.storage?.engine, 'postgresql');
     assert.equal(ready.data.storage?.mode, 'rpc');
-    assert.equal(ready.data.storage?.migrationVersion, 16);
+    assert.equal(ready.data.storage?.migrationVersion, 17);
     assert.equal(ready.data.setupRequired, true);
 
     const bootstrap = await fetchJson('/api/auth/bootstrap-admin', {
