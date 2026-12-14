@@ -239,7 +239,7 @@ describe('Production server & external PostgreSQL readiness', () => {
       assert.equal(readyBody.setupRequired, true);
       assert.equal(readyBody.storage.engine, 'postgresql');
       assert.equal(readyBody.storage.mode, 'rpc');
-      assert.equal(readyBody.storage.migrationVersion, 17);
+      assert.equal(readyBody.storage.migrationVersion, 18);
 
       // Mutation awaits flush before returning 201
       const bootstrapRes = await fetch(`${baseUrl}/api/auth/bootstrap-admin`, {
