@@ -205,7 +205,7 @@ describe('Production server & external PostgreSQL readiness', () => {
         engine: 'postgresql',
         mode: 'rpc',
         latencyMs: 2,
-        migrationVersion: 17,
+        migrationVersion: 18,
         revision,
         ...(pingOk ? {} : { error: 'simulated outage' }),
       }),
@@ -216,7 +216,7 @@ describe('Production server & external PostgreSQL readiness', () => {
       activePostgresRuntime: true,
     });
     assert.equal(readiness.currentStorageEngine, 'postgresql_active');
-    assert.equal(readiness.migrationFilesFound.length, 17);
+    assert.equal(readiness.migrationFilesFound.length, 18);
 
     const app = createFocusAppWithStore(fakePgStore);
     const server = app.listen(0, '127.0.0.1');
