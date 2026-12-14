@@ -32,16 +32,16 @@ type SessionContextRow = QueryResultRow & {
  * Executes authenticated tenant SQL inside the same PostgreSQL transaction
  * and pooled connection that establishes the database-verified session claim.
  *
- * The raw token is passed only to auth_init_session_context and is never
- * interpolated into SQL, returned, or logged by this helper.
+ * The opaque session ID (the signed HTTP token's `sid` claim) is passed only to
+ * auth_init_session_context and is never interpolated into SQL, returned, or logged.
  */
 export async function withVerifiedSessionTransaction<TResult>(
   pool: VerifiedContextPool,
-  rawSessionToken: string,
+  sessionId: string,
   work: (client: VerifiedContextClient, identity: VerifiedSessionIdentity) => Promise<TResult>,
 ): Promise<TResult> {
-  if (typeof rawSessionToken !== 'string' || rawSessionToken.trim().length < 16) {
-    throw new Error('A valid session token is required.');
+  if (typeof sessionId !== 'string' || sessionId.trim().length < 16) {
+    throw new Error('A valid session ID is required.');
   }
 
   const client = await pool.connect();
@@ -54,7 +54,7 @@ export async function withVerifiedSessionTransaction<TResult>(
 
     const result = await client.query<SessionContextRow>(
       'SELECT user_id, organization_id, role, domain, step_up_verified_until FROM public.auth_init_session_context($1)',
-      [rawSessionToken],
+      [sessionId],
     );
 
     if (result.rows.length !== 1) {
