@@ -4,9 +4,9 @@
 
 \set ON_ERROR_STOP on
 
--- Seed isolated platform/business identities and one operational focus row.
+-- Seed isolated fixtures as the disposable CI database superuser. This is test setup only;
+-- the assertions below execute as focus_app_runtime with FORCE RLS active.
 BEGIN;
-SET LOCAL ROLE focus_definer;
 
 INSERT INTO public.organizations
   (id, name, slug, domain, subscription_plan, subscription_status, seat_limit, monthly_price_estimate)
@@ -135,9 +135,8 @@ BEGIN
 END $$;
 COMMIT;
 
--- Remove only this test's isolated fixtures.
+-- Remove only this test's isolated fixtures as the disposable CI database superuser.
 BEGIN;
-SET LOCAL ROLE focus_definer;
 DELETE FROM public.focus_sessions WHERE id = 's2b95-private-focus-session';
 DELETE FROM public.user_sessions WHERE session_hash IN (
   encode(public.digest(convert_to('s2b95-platform-raw-session', 'UTF8'), 'sha256'), 'hex'),
