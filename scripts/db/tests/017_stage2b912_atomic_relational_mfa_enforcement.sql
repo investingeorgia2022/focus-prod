@@ -192,7 +192,7 @@ COMMIT;
 \endif
 
 -- The consumed backup hash must no longer be present.
-DO $$
+DO $
 BEGIN
   IF EXISTS (
     SELECT 1 FROM public.users
@@ -201,7 +201,35 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'MFA backup hash was not consumed';
   END IF;
-END $$;
+END $;
+
+-- A later challenge cannot reuse the consumed recovery hash.
+BEGIN;
+SET LOCAL ROLE focus_app_runtime;
+SELECT * FROM public.auth_begin_login_verification('s2b912-mfa@focus-ci.local');
+\gset replay_backup_
+COMMIT;
+SELECT
+  encode(public.digest(convert_to('s2b912-mfa-replay-backup-session', 'UTF8'), 'sha256'), 'hex') AS session_hash,
+  encode(public.hmac(
+    convert_to(format('%s|%s|%s|%s|%s', :'replay_backup_challenge_nonce', :'replay_backup_user_id',
+      :'replay_backup_organization_id', :'replay_backup_role',
+      encode(public.digest(convert_to('s2b912-mfa-replay-backup-session', 'UTF8'), 'sha256'), 'hex')), 'UTF8'),
+    convert_to(:'mint_secret', 'UTF8'), 'sha256'), 'hex') AS mint_mac
+\gset replay_backup_
+BEGIN;
+SET LOCAL ROLE focus_app_runtime;
+SELECT public.ci_try_relational_login_mint(
+  :'replay_backup_challenge_nonce', :'replay_backup_user_id', :'replay_backup_session_hash',
+  :'replay_backup_mint_mac', NULL,
+  encode(public.digest(convert_to(:'backup_plain', 'UTF8'), 'sha256'), 'hex')
+) AS accepted
+\gset replay_backup_result_
+COMMIT;
+\if :replay_backup_result_accepted
+  \echo 'ERROR: consumed backup hash was accepted a second time'
+  \quit 1
+\endif
 
 -- Cleanup only disposable fixtures and the CI-only mint key.
 BEGIN;
