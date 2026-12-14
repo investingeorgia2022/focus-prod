@@ -31,8 +31,9 @@ test('PostgreSQL login throttling uses keyed email and network fingerprints only
     for (const value of call.values) {
       assert.equal(typeof value, 'string');
       assert.match(value as string, /^[0-9a-f]{64}$/);
-      assert.equal(value, 'Owner@Example.com' === value ? false : value);
-      assert.equal(value, '203.0.113.10' === value ? false : value);
+      assert.notEqual(value, 'Owner@Example.com');
+      assert.notEqual(value, 'owner@example.com');
+      assert.notEqual(value, '203.0.113.10');
     }
   }
   assert.notEqual(pool.calls[0]!.values[0], pool.calls[0]!.values[1]);
