@@ -760,7 +760,7 @@ export async function createPostgresFocusDatabase<TState>(params: {
         migrationVersion = verRes.rows[0]?.max_ver ?? null;
       } catch (migErr) {
         // Runtime roles (e.g. focus_app_service) intentionally lack schema_migrations SELECT privilege (SQLSTATE 42501).
-        // Only on 42501, probe PostgreSQL system catalogs using the same runtime pool to verify Migration 015 artifacts.
+        // Only on 42501, probe PostgreSQL system catalogs using the same runtime pool to verify Migration 016 artifacts.
         const sqlState =
           migErr && typeof migErr === 'object' && 'code' in migErr
             ? String((migErr as { code?: unknown }).code ?? '')
