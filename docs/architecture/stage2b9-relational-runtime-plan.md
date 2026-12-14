@@ -288,3 +288,21 @@ This is a repository primitive, not yet an HTTP route and not yet a replacement 
 - PostgreSQL 16 integration tests must invoke the repository using the real `focus_app_runtime` role and seeded platform/business sessions.
 - Verify that a business owner cannot call the platform aggregate RPCs, ROOT cannot query operational tables directly, and the aggregate output contains no employee PII.
 - Only after those checks should a dedicated HTTP endpoint be wired to this repository, without sending ROOT through the broad JSONB snapshot path.
+
+
+### Stage 2B.9.5 — PostgreSQL 16 aggregate privacy verification
+
+Added `scripts/db/tests/014_stage2b95_platform_aggregate_privacy.sql` and wired it into `.github/workflows/ci-verification.yml` after the existing security suite.
+
+The disposable PostgreSQL 16 test now:
+- seeds an isolated platform admin, business owner, and a real business focus-session row;
+- authenticates as the actual `focus_app_runtime` role using `auth_init_session_context`;
+- verifies ROOT cannot directly read the seeded `focus_sessions` row;
+- verifies ROOT can call the four approved aggregate/readiness RPCs;
+- checks the aggregate result shapes for employee-identifying fields;
+- verifies a verified business-owner session is rejected by all four platform-only RPCs;
+- removes its fixtures from the disposable CI database.
+
+**Verification result:** GitHub Actions run [49283574105](https://github.com/investingeorgia2022/focus-prod/actions/runs/49283574105) passed on exact branch head `00a67d78a3d833d58926337b1938abf186de13fd`. The workflow also completed the existing unit, lint, build, migration, PostgreSQL security, HTTP integration, and Docker runtime/restart checks.
+
+This proves the tested aggregate access path against the disposable PostgreSQL 16 CI database. It does not prove that the current production deployment is wired to this repository, does not replace the legacy JSONB runtime, and does not authorize merging or production cutover.
