@@ -18,6 +18,10 @@ CREATE TABLE public.auth_login_rate_limits (
 
 ALTER TABLE public.auth_login_rate_limits ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.auth_login_rate_limits FORCE ROW LEVEL SECURITY;
+CREATE POLICY auth_login_rate_limits_definer_only
+  ON public.auth_login_rate_limits
+  FOR ALL TO focus_definer
+  USING (TRUE) WITH CHECK (TRUE);
 REVOKE ALL ON public.auth_login_rate_limits FROM PUBLIC, focus_app_runtime, focus_webhook_runtime;
 
 CREATE OR REPLACE FUNCTION public.auth_login_rate_limit_status(
