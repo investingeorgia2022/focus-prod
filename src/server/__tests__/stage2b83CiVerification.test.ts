@@ -8,7 +8,7 @@ import { describe, it } from 'node:test';
 const ROOT_DIR = path.resolve(process.cwd());
 
 describe('Stage 2B.8.3 — CI Verification Assets & Migration Checksum Integrity', () => {
-  it('01. scripts/db/migrations.sha256 matches all 17 immutable migration files exactly', () => {
+  it('01. scripts/db/migrations.sha256 matches all 18 immutable migration files exactly', () => {
     const manifestPath = path.join(ROOT_DIR, 'scripts/db/migrations.sha256');
     const lines = fs
       .readFileSync(manifestPath, 'utf8')
@@ -16,7 +16,7 @@ describe('Stage 2B.8.3 — CI Verification Assets & Migration Checksum Integrity
       .split(/\r?\n/)
       .filter(Boolean);
 
-    assert.equal(lines.length, 17, 'Expected exactly 17 migration checksum entries');
+    assert.equal(lines.length, 18, 'Expected exactly 17 migration checksum entries');
 
     for (let i = 0; i < lines.length; i += 1) {
       const match = lines[i]!.match(/^([a-f0-9]{64})  (migrations\/\d{3}_.+\.sql)$/);
