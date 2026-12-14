@@ -162,7 +162,7 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
     return { pgDb, queriesExecuted };
   }
 
-  it('A1. Positive: SQLSTATE 42501 triggers catalog fallback on runtime pool and returns migrationVersion: 16 when all 7 checks pass', async () => {
+  it('A1. Positive: SQLSTATE 42501 triggers catalog fallback on runtime pool and returns migrationVersion: 17 when all 7 checks pass', async () => {
     const { pgDb, queriesExecuted } = await openDbWithMock({
       schemaMigrationsError: makePgError('permission denied for table schema_migrations', '42501'),
       catalogRow: {
@@ -181,7 +181,7 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
       assert.equal(health.ok, true);
       assert.equal(health.engine, 'postgresql');
       assert.equal(health.mode, 'rpc');
-      assert.equal(health.migrationVersion, 16);
+      assert.equal(health.migrationVersion, 17);
       assert.equal(health.error, undefined);
 
       const fallbackQueries = queriesExecuted.filter(
@@ -251,7 +251,7 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
       assert.equal(body.ok, true);
       assert.equal(body.storage.engine, 'postgresql');
       assert.equal(body.storage.mode, 'rpc');
-      assert.equal(body.storage.migrationVersion, 16);
+      assert.equal(body.storage.migrationVersion, 17);
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
       await pgDb.close();
@@ -371,7 +371,7 @@ describe('Stage 2B.8.3.2 — Least-Privilege PostgreSQL Readiness Probe Correcti
 
   it('C1. Regression: owner-role direct schema_migrations query succeeds without invoking catalog fallback', async () => {
     const { pgDb, queriesExecuted } = await openDbWithMock({
-      schemaMigrationsMaxVer: 16,
+      schemaMigrationsMaxVer: 17,
     });
 
     try {
