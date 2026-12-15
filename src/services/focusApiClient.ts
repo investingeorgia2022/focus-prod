@@ -136,6 +136,8 @@ export interface PlatformOverviewSummary {
 export interface PlatformControlOverviewPayload {
   isRootSuperAdmin: boolean;
   officialRootOwnerEmail?: string;
+  officialRootOwnerName?: string;
+  officialRootOwnerIdentificationCode?: string;
   platformSettings?: PlatformSettingsRecord;
   platformPlans: PlatformPlanConfigRecord[];
   superAdmins: SanitizedUser[];

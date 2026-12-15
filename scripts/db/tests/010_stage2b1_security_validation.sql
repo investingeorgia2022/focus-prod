@@ -2694,35 +2694,155 @@ BEGIN
     RAISE EXCEPTION 'T10.2 FAILED: focus_app_runtime holds direct privilege on public.focus_runtime_state';
   END IF;
 
-  SELECT next_revision INTO v_rev FROM public.runtime_app_state_save('t10_test_key', 0, '{"ok":true}'::jsonb);
-  RAISE EXCEPTION 'T10.3 FAILED: focus_migrator unexpectedly executed runtime_app_state_save';
-EXCEPTION
-  WHEN insufficient_privilege THEN NULL;
+  IF has_function_privilege('focus_app_runtime', 'public.runtime_app_state_load(TEXT)', 'EXECUTE')
+     OR has_function_privilege('focus_app_runtime', 'public.runtime_app_state_save(TEXT, BIGINT, JSONB)', 'EXECUTE')
+     OR has_function_privilege('focus_migrator', 'public.runtime_app_state_load(TEXT)', 'EXECUTE')
+     OR has_function_privilege('focus_migrator', 'public.runtime_app_state_save(TEXT, BIGINT, JSONB)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'T10.3 FAILED: runtime_app_state_* still executable after Stage 2B.9 decommission';
+  END IF;
+END $$;
+
+RESET ROLE;
+SET LOCAL ROLE focus_app_runtime;
+DO $$
+BEGIN
+  BEGIN
+    PERFORM * FROM public.runtime_app_state_save('t10_runtime_key', 0, '{"step":1}'::jsonb);
+    RAISE EXCEPTION 'T10.4a FAILED: decommissioned runtime_app_state_save succeeded';
+  EXCEPTION
+    WHEN insufficient_privilege THEN NULL;
+  END;
+
+  BEGIN
+    PERFORM * FROM public.runtime_app_state_load('t10_runtime_key');
+    RAISE EXCEPTION 'T10.4b FAILED: decommissioned runtime_app_state_load succeeded';
+  EXCEPTION
+    WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+
+ROLLBACK;
+
+-- ============================================================================
+-- TEST GROUP 11: Stage 2B.9 Relational Runtime RPCs & Root Identity Enforcement
+-- ============================================================================
+BEGIN;
+
+RESET ROLE;
+SET LOCAL ROLE focus_migrator;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public._db_context_keys WHERE purpose = 'context_mac' AND status = 'active') THEN
+    PERFORM public.auth_rotate_context_key(FALSE);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE version = 16) THEN
+    RAISE EXCEPTION 'T11.1 FAILED: Migration 016 missing from schema_migrations';
+  END IF;
 END $$;
 
 RESET ROLE;
 SET LOCAL ROLE focus_app_runtime;
 DO $$
 DECLARE
-  v_saved RECORD;
-  v_loaded RECORD;
+  v_sync RECORD;
+  v_policy RECORD;
+  v_reg RECORD;
+  v_mem RECORD;
+  v_login RECORD;
+  v_sess RECORD;
+  v_sess_hash TEXT := encode(pg_catalog.sha256(convert_to('raw-t11-biz-owner-token-001', 'UTF8')), 'hex');
+  v_mem_hash TEXT := encode(pg_catalog.sha256(convert_to('raw-t11-member-token-000001', 'UTF8')), 'hex');
+  v_root_hash TEXT := encode(pg_catalog.sha256(convert_to('raw-t11-root-token-00000001', 'UTF8')), 'hex');
 BEGIN
-  SELECT * INTO v_saved FROM public.runtime_app_state_save('t10_runtime_key', 0, '{"step":1}'::jsonb);
-  IF v_saved.next_revision <> 1 THEN
-    RAISE EXCEPTION 'T10.4a FAILED: unexpected initial revision %', v_saved.next_revision;
+  -- 11.2 Official Root Platform Owner sync idempotency & non-destructive password preservation
+  SELECT * INTO v_sync FROM public.auth_provision_or_sync_root_owner(
+    'noamiosefi@gmail.com', 'Noam Iosefi', 'ioni2010', '$scrypt$test$root_hash_v1', TRUE, FALSE
+  );
+  IF NOT v_sync.out_provisioned OR v_sync.out_email <> 'noamiosefi@gmail.com' THEN
+    RAISE EXCEPTION 'T11.2a FAILED: Root owner sync did not provision official account';
   END IF;
 
-  SELECT * INTO v_loaded FROM public.runtime_app_state_load('t10_runtime_key');
-  IF v_loaded.state_revision <> 1 OR (v_loaded.state_payload->>'step')::INT <> 1 THEN
-    RAISE EXCEPTION 'T10.4b FAILED: runtime_app_state_load mismatch';
+  -- Second sync with different password & p_force_password_update = FALSE must preserve password & avoid duplicate
+  SELECT * INTO v_sync FROM public.auth_provision_or_sync_root_owner(
+    'noamiosefi@gmail.com', 'Noam Iosefi', 'ioni2010', '$scrypt$test$ignored_overwrite', TRUE, FALSE
+  );
+  SELECT * INTO v_login FROM public.auth_begin_login_verification_v2('noamiosefi@gmail.com');
+  IF v_login.password_hash <> '$scrypt$test$root_hash_v1' OR v_login.identification_code <> 'ioni2010' OR NOT v_login.is_root_super_admin THEN
+    RAISE EXCEPTION 'T11.2b FAILED: Root owner password/identity altered on repeat sync';
   END IF;
+
+  SELECT * INTO v_policy FROM public.auth_get_runtime_policy();
+  IF v_policy.setup_required OR v_policy.official_root_owner_email <> 'noamiosefi@gmail.com' OR v_policy.official_root_owner_identification_code <> 'ioni2010' THEN
+    RAISE EXCEPTION 'T11.2c FAILED: Runtime policy mismatch after root owner sync';
+  END IF;
+
+  -- 11.3 Atomic self-serve business owner & member registration under reserved-root protection
+  BEGIN
+    PERFORM * FROM public.auth_register_business_owner_atomic(
+      't11-org-bad', 'Spoofed Org', 'work', 'IL', 'USD', 'Asia/Jerusalem',
+      'usr-t11-bad', 'Attacker', 'noamiosefi@gmail.com', '+972500000000', 'hash',
+      FALSE, 'growth', 'monthly', 100, v_sess_hash, NOW() + INTERVAL '1 day'
+    );
+    RAISE EXCEPTION 'T11.3a FAILED: Allowed registering reserved root email as business owner';
+  EXCEPTION
+    WHEN insufficient_privilege THEN NULL;
+  END;
+
+  SELECT * INTO v_reg FROM public.auth_register_business_owner_atomic(
+    't11-org-1', 'Stage 2B9 Corp', 'work', 'IL', 'USD', 'Asia/Jerusalem',
+    'usr-t11-own-1', 'T11 Owner', 'owner-t11@example.test', NULL, '$scrypt$test$own',
+    FALSE, 'growth', 'monthly', 100, v_sess_hash, NOW() + INTERVAL '1 day'
+  );
+  IF v_reg.out_organization_id <> 't11-org-1' OR v_reg.out_role <> 'work:owner' THEN
+    RAISE EXCEPTION 'T11.3b FAILED: Business owner atomic registration mismatch';
+  END IF;
+
+  SELECT * INTO v_mem FROM public.auth_register_member_atomic(
+    't11-org-1', 'usr-t11-emp-1', 'emp-t11@example.test', 'T11 Employee',
+    'work:employee', '$scrypt$test$emp', v_mem_hash, NOW() + INTERVAL '1 day', 50, TRUE
+  );
+  IF v_mem.out_user_id <> 'usr-t11-emp-1' OR v_mem.out_role <> 'work:employee' THEN
+    RAISE EXCEPTION 'T11.3c FAILED: Member atomic registration mismatch';
+  END IF;
+
+  -- 11.4 Direct SQL privilege escalation on users.identification_code / is_root_super_admin blocked by RLS WITH CHECK
+  SELECT * INTO v_sess FROM public.auth_init_session_context('raw-t11-biz-owner-token-001');
+  BEGIN
+    UPDATE public.users SET identification_code = 'ioni2010' WHERE id = 'usr-t11-own-1';
+    RAISE EXCEPTION 'T11.4a FAILED: Non-root tenant owner set identification_code directly';
+  EXCEPTION
+    WHEN insufficient_privilege OR check_violation THEN NULL;
+  END;
 
   BEGIN
-    PERFORM * FROM public.runtime_app_state_save('t10_runtime_key', 99, '{"step":2}'::jsonb);
-    RAISE EXCEPTION 'T10.4c FAILED: stale expected_revision was not rejected';
+    UPDATE public.users SET is_root_super_admin = TRUE WHERE id = 'usr-t11-emp-1';
+    RAISE EXCEPTION 'T11.4b FAILED: Non-root tenant owner set is_root_super_admin = TRUE directly';
   EXCEPTION
-    WHEN serialization_failure THEN NULL;
+    WHEN insufficient_privilege OR check_violation THEN NULL;
   END;
 END $$;
 
+-- 11.5 Complete Root login challenge & test platform_update_settings
+RESET ROLE;
+SET LOCAL ROLE focus_app_runtime;
+DO $$
+DECLARE
+  v_login RECORD;
+  v_root_tok TEXT := 'raw-t11-root-token-00000001';
+  v_root_hash TEXT := encode(pg_catalog.sha256(convert_to('raw-t11-root-token-00000001', 'UTF8')), 'hex');
+BEGIN
+  SELECT * INTO v_login FROM public.auth_begin_login_verification_v2('noamiosefi@gmail.com');
+  IF NOT COALESCE(v_login.has_login_mint_key, FALSE) THEN
+    PERFORM * FROM public.auth_complete_login_session(
+      v_login.challenge_nonce, v_login.user_id, v_root_hash, NULL, FALSE,
+      NOW() + INTERVAL '1 day', NOW() + INTERVAL '7 days'
+    );
+    PERFORM * FROM public.auth_init_session_context(v_root_tok);
+    IF NOT public.platform_update_settings('{"platformName":"FOCUS Rewards Staging"}'::jsonb) THEN
+      RAISE EXCEPTION 'T11.5 FAILED: platform_update_settings returned FALSE';
+    END IF;
+  END IF;
+END $$;
+
 ROLLBACK;
+

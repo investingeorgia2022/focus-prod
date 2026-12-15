@@ -155,6 +155,8 @@ import {
 } from './types.ts';
 
 export const OFFICIAL_ROOT_PLATFORM_OWNER_EMAIL = 'noamiosefi@gmail.com';
+export const OFFICIAL_ROOT_PLATFORM_OWNER_NAME = 'Noam Iosefi';
+export const OFFICIAL_ROOT_PLATFORM_OWNER_IDENTIFICATION_CODE = 'ioni2010';
 
 export function getOfficialRootOwnerEmail(): string {
   return (
@@ -169,6 +171,17 @@ export function getOfficialRootOwnerEmail(): string {
 function isReservedRootOwnerEmail(email: string): boolean {
   const clean = email.trim().toLowerCase();
   return clean === OFFICIAL_ROOT_PLATFORM_OWNER_EMAIL || clean === getOfficialRootOwnerEmail();
+}
+
+export function isVerifiedOfficialRootPlatformOwner(
+  user: Pick<UserAccountRecord, 'email' | 'role' | 'isRootSuperAdmin' | 'emailVerified'>
+): boolean {
+  return (
+    user.role === 'platform:platform_admin' &&
+    user.isRootSuperAdmin === true &&
+    user.emailVerified === true &&
+    user.email.trim().toLowerCase() === OFFICIAL_ROOT_PLATFORM_OWNER_EMAIL
+  );
 }
 
 const VALID_APP_ROLES = new Set<AppRole>([
@@ -617,6 +630,7 @@ export interface SanitizedUser {
   organizationId: string;
   role: AppRole;
   isRootSuperAdmin?: boolean;
+  identificationCode?: string;
   adminPermissions?: AdminPermissionKey[];
   customPermissions?: UserCustomPermissions;
   effectivePermissions: GranularPermissionKey[];
@@ -649,6 +663,7 @@ export function sanitizeUser(user: UserAccountRecord): SanitizedUser {
       : user.role === 'work:admin'
       ? getEffectiveOrgAdminPermissions(user)
       : undefined;
+  const verifiedOfficialRoot = isVerifiedOfficialRootPlatformOwner(user);
   return {
     id: user.id,
     email: user.email,
@@ -658,6 +673,11 @@ export function sanitizeUser(user: UserAccountRecord): SanitizedUser {
     organizationId: user.organizationId,
     role: user.role,
     isRootSuperAdmin: user.isRootSuperAdmin || undefined,
+    identificationCode: verifiedOfficialRoot
+      ? user.identificationCode === OFFICIAL_ROOT_PLATFORM_OWNER_IDENTIFICATION_CODE
+        ? user.identificationCode
+        : OFFICIAL_ROOT_PLATFORM_OWNER_IDENTIFICATION_CODE
+      : undefined,
     adminPermissions: effectivePerms,
     customPermissions: user.customPermissions,
     effectivePermissions: permRes.effective,
@@ -2556,6 +2576,9 @@ export class FocusBackendService {
       .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
 
     const configuredRootEmail = getOfficialRootOwnerEmail();
+    const enforceOfficialEmail =
+      process.env.ENFORCE_ROOT_OWNER_EMAIL === 'true' ||
+      (process.env.NODE_ENV !== 'test' && !process.env.ALLOW_CUSTOM_ROOT_BOOTSTRAP_EMAIL);
     const configuredRootPassword = process.env.ROOT_PLATFORM_OWNER_PASSWORD?.trim();
     const configuredRootPasswordCheck = configuredRootPassword
       ? validatePasswordStrength(configuredRootPassword)
@@ -2568,12 +2591,23 @@ export class FocusBackendService {
     const existingOfficialRoot = db.users.find(
       (u) => u.email.toLowerCase() === configuredRootEmail
     );
+    const unauthorizedRootUsers = db.users.some(
+      (u) =>
+        (enforceOfficialEmail && u.isRootSuperAdmin && u.email.toLowerCase() !== configuredRootEmail) ||
+        (Boolean(u.identificationCode) && u.email.toLowerCase() !== OFFICIAL_ROOT_PLATFORM_OWNER_EMAIL)
+    );
+    const validRootExists = db.users.some(
+      (u) =>
+        u.role === 'platform:platform_admin' &&
+        u.isRootSuperAdmin &&
+        (!enforceOfficialEmail || u.email.toLowerCase() === configuredRootEmail)
+    );
     const hasRootFlag = db.users.some((u) => u.role === 'platform:platform_admin' && u.isRootSuperAdmin);
     const needsEnvRootProvision =
       Boolean(configuredRootPassword) &&
       Boolean(configuredRootPasswordCheck?.valid) &&
       !existingOfficialRoot &&
-      !hasRootFlag;
+      !validRootExists;
     const needsEnvRootSync =
       Boolean(existingOfficialRoot) &&
       (existingOfficialRoot!.role !== 'platform:platform_admin' ||
@@ -2581,11 +2615,19 @@ export class FocusBackendService {
         existingOfficialRoot!.status !== 'active' ||
         Boolean(existingOfficialRoot!.mustSetPassword) ||
         !existingOfficialRoot!.emailVerified ||
+        (existingOfficialRoot!.email.toLowerCase() === OFFICIAL_ROOT_PLATFORM_OWNER_EMAIL &&
+          (existingOfficialRoot!.identificationCode !== OFFICIAL_ROOT_PLATFORM_OWNER_IDENTIFICATION_CODE ||
+            !existingOfficialRoot!.displayName?.trim() ||
+            existingOfficialRoot!.displayName === 'Root Platform Owner')) ||
         (Boolean(configuredRootPassword) &&
           Boolean(configuredRootPasswordCheck?.valid) &&
           (!existingOfficialRoot!.passwordHash ||
             !verifyPassword(configuredRootPassword!, existingOfficialRoot!.passwordHash))));
-    const needsRootAssign = superAdmins.length > 0 && !hasRootFlag;
+    const needsRootAssign =
+      unauthorizedRootUsers ||
+      (superAdmins.length > 0 &&
+        !hasRootFlag &&
+        (!enforceOfficialEmail || superAdmins.some((u) => u.email.toLowerCase() === configuredRootEmail)));
     const needsAdminPermBackfill = db.users.some(
       (u) => u.role === 'work:admin' && !Array.isArray(u.adminPermissions)
     );
@@ -2593,6 +2635,8 @@ export class FocusBackendService {
     const needsPlatformConfig =
       !db.platformSettings ||
       !db.platformSettings.officialRootOwnerEmail ||
+      !db.platformSettings.officialRootOwnerName ||
+      !db.platformSettings.officialRootOwnerIdentificationCode ||
       db.platformSettings.trialEnabled === undefined ||
       db.platformSettings.allowManagerToAdminPromotion === undefined ||
       !Array.isArray(db.platformPlans) ||
@@ -2627,6 +2671,16 @@ export class FocusBackendService {
     this.store.update((draft) => {
       this.ensureSecurityCollections(draft);
 
+      // 0. Strip any unauthorized ROOT flag or identificationCode outside official identity
+      for (const u of draft.users) {
+        if (enforceOfficialEmail && u.isRootSuperAdmin && u.email.toLowerCase() !== configuredRootEmail) {
+          u.isRootSuperAdmin = false;
+        }
+        if (u.identificationCode && u.email.toLowerCase() !== OFFICIAL_ROOT_PLATFORM_OWNER_EMAIL) {
+          delete u.identificationCode;
+        }
+      }
+
       // 0a. Preserve & verify existing official Root Platform Owner without creating duplicates
       const existingDraftRoot = draft.users.find(
         (u) => u.email.toLowerCase() === configuredRootEmail
@@ -2657,6 +2711,16 @@ export class FocusBackendService {
         if (!existingDraftRoot.emailVerified) {
           existingDraftRoot.emailVerified = true;
           roleOrStatusFixed = true;
+        }
+        if (existingDraftRoot.email.toLowerCase() === OFFICIAL_ROOT_PLATFORM_OWNER_EMAIL) {
+          if (!existingDraftRoot.displayName?.trim() || existingDraftRoot.displayName === 'Root Platform Owner') {
+            existingDraftRoot.displayName = OFFICIAL_ROOT_PLATFORM_OWNER_NAME;
+            roleOrStatusFixed = true;
+          }
+          if (existingDraftRoot.identificationCode !== OFFICIAL_ROOT_PLATFORM_OWNER_IDENTIFICATION_CODE) {
+            existingDraftRoot.identificationCode = OFFICIAL_ROOT_PLATFORM_OWNER_IDENTIFICATION_CODE;
+            roleOrStatusFixed = true;
+          }
         }
         if (
           configuredRootPassword &&
@@ -2691,6 +2755,10 @@ export class FocusBackendService {
       ) {
         const nowIso = new Date().toISOString();
         const rootOrgId = 'platform-root';
+        const isOfficialRootEmail = configuredRootEmail === OFFICIAL_ROOT_PLATFORM_OWNER_EMAIL;
+        const rootDisplayName = isOfficialRootEmail
+          ? OFFICIAL_ROOT_PLATFORM_OWNER_NAME
+          : 'Root Platform Owner';
         if (!draft.organizations.some((o) => o.id === rootOrgId)) {
           draft.organizations.push({
             id: rootOrgId,
@@ -2705,7 +2773,7 @@ export class FocusBackendService {
             subscriptionPlan: 'Platform Root',
             subscriptionStatus: 'active',
             accessBlocked: false,
-            adminName: 'Root Platform Owner',
+            adminName: rootDisplayName,
             adminEmail: configuredRootEmail,
             contactPhone: '',
             monthlyPriceEstimate: 0,
@@ -2739,11 +2807,14 @@ export class FocusBackendService {
           id: generateId('usr'),
           email: configuredRootEmail,
           passwordHash: hashPassword(configuredRootPassword),
-          displayName: 'Root Platform Owner',
+          displayName: rootDisplayName,
           domain: 'platform',
           organizationId: rootOrgId,
           role: 'platform:platform_admin',
           isRootSuperAdmin: true,
+          identificationCode: isOfficialRootEmail
+            ? OFFICIAL_ROOT_PLATFORM_OWNER_IDENTIFICATION_CODE
+            : undefined,
           status: 'active',
           emailVerified: true,
           mustSetPassword: false,
@@ -2777,17 +2848,26 @@ export class FocusBackendService {
         );
       }
 
-      // 1. Identify and permanently anchor Original Root Super Admin without resetting anything
+      // 1. Identify and permanently anchor Original Root Super Admin without auto-promoting unauthorized accounts
       const draftSupers = draft.users
         .filter((u) => u.role === 'platform:platform_admin')
         .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
       let rootUser = draftSupers.find((u) => u.isRootSuperAdmin);
       if (!rootUser && draftSupers.length > 0) {
-        rootUser =
-          (configuredRootEmail
-            ? draftSupers.find((u) => u.email.toLowerCase() === configuredRootEmail)
-            : undefined) ?? draftSupers[0]!;
-        rootUser.isRootSuperAdmin = true;
+        const officialMatch = configuredRootEmail
+          ? draftSupers.find((u) => u.email.toLowerCase() === configuredRootEmail)
+          : undefined;
+        rootUser = officialMatch ?? (!enforceOfficialEmail ? draftSupers[0] : undefined);
+        if (rootUser) {
+          rootUser.isRootSuperAdmin = true;
+          if (rootUser.email.toLowerCase() === OFFICIAL_ROOT_PLATFORM_OWNER_EMAIL) {
+            rootUser.emailVerified = true;
+            rootUser.identificationCode = OFFICIAL_ROOT_PLATFORM_OWNER_IDENTIFICATION_CODE;
+            if (!rootUser.displayName?.trim() || rootUser.displayName === 'Root Platform Owner') {
+              rootUser.displayName = OFFICIAL_ROOT_PLATFORM_OWNER_NAME;
+            }
+          }
+        }
       }
 
       // 2. Platform settings & configurable global plans
@@ -2796,6 +2876,8 @@ export class FocusBackendService {
           schemaVersion: 3,
           rootSuperAdminUserId: rootUser?.id,
           officialRootOwnerEmail: configuredRootEmail,
+          officialRootOwnerName: OFFICIAL_ROOT_PLATFORM_OWNER_NAME,
+          officialRootOwnerIdentificationCode: OFFICIAL_ROOT_PLATFORM_OWNER_IDENTIFICATION_CODE,
           platformName: 'FOCUS Rewards Enterprise',
           supportEmail: rootUser?.email ?? configuredRootEmail,
           allowAdditionalSuperAdmins: true,
@@ -2823,6 +2905,13 @@ export class FocusBackendService {
       } else {
         if (!draft.platformSettings.officialRootOwnerEmail) {
           draft.platformSettings.officialRootOwnerEmail = configuredRootEmail;
+        }
+        if (!draft.platformSettings.officialRootOwnerName) {
+          draft.platformSettings.officialRootOwnerName = OFFICIAL_ROOT_PLATFORM_OWNER_NAME;
+        }
+        if (!draft.platformSettings.officialRootOwnerIdentificationCode) {
+          draft.platformSettings.officialRootOwnerIdentificationCode =
+            OFFICIAL_ROOT_PLATFORM_OWNER_IDENTIFICATION_CODE;
         }
         if (!draft.platformSettings.rootSuperAdminUserId && rootUser?.id) {
           draft.platformSettings.rootSuperAdminUserId = rootUser.id;
@@ -3827,6 +3916,10 @@ export class FocusBackendService {
         organizationId: org.id,
         role: 'platform:platform_admin',
         isRootSuperAdmin: true,
+        identificationCode:
+          email === OFFICIAL_ROOT_PLATFORM_OWNER_EMAIL
+            ? OFFICIAL_ROOT_PLATFORM_OWNER_IDENTIFICATION_CODE
+            : undefined,
         structureId: structId,
         status: 'active',
         emailVerified: true,
@@ -3856,6 +3949,8 @@ export class FocusBackendService {
           schemaVersion: 3,
           rootSuperAdminUserId: adminUser.id,
           officialRootOwnerEmail: officialEmail,
+          officialRootOwnerName: OFFICIAL_ROOT_PLATFORM_OWNER_NAME,
+          officialRootOwnerIdentificationCode: OFFICIAL_ROOT_PLATFORM_OWNER_IDENTIFICATION_CODE,
           platformName: 'FOCUS Rewards Enterprise',
           supportEmail: adminUser.email,
           allowAdditionalSuperAdmins: true,
@@ -3882,6 +3977,9 @@ export class FocusBackendService {
       } else {
         db.platformSettings.rootSuperAdminUserId = adminUser.id;
         db.platformSettings.officialRootOwnerEmail = officialEmail;
+        db.platformSettings.officialRootOwnerName = OFFICIAL_ROOT_PLATFORM_OWNER_NAME;
+        db.platformSettings.officialRootOwnerIdentificationCode =
+          OFFICIAL_ROOT_PLATFORM_OWNER_IDENTIFICATION_CODE;
       }
       if (!Array.isArray(db.platformPlans) || db.platformPlans.length === 0) {
         db.platformPlans = DEFAULT_PLATFORM_PLANS.map((p) => ({
@@ -5490,6 +5588,11 @@ export class FocusBackendService {
       'role',
       'organizationId',
       'isRootSuperAdmin',
+      'identificationCode',
+      'rootOwnerIdentificationCode',
+      'officialRootOwnerIdentificationCode',
+      'emailVerified',
+      'email',
       'adminPermissions',
       'coinsBalance',
       'lifetimeCoinsEarned',
@@ -5501,7 +5604,7 @@ export class FocusBackendService {
         userId,
         403,
         'PRIVILEGE_ESCALATION_DENIED',
-        'Profile preferences cannot modify role, permissions, organization membership, or coin balances.'
+        'Profile preferences cannot modify role, identity verification, permissions, organization membership, or coin balances.'
       );
     }
 
@@ -11696,6 +11799,13 @@ export class FocusBackendService {
     const creationResult = await this.store.update((db) => {
       this.ensureSecurityCollections(db);
       const actor = this.assertMainCompanyOwner(db, actorId);
+      if (isReservedRootOwnerEmail(adminEmail)) {
+        throw new ApiHttpError(
+          403,
+          'RESERVED_ROOT_OWNER_EMAIL',
+          'The official Root Platform Owner email is reserved for platform governance and cannot be assigned to a customer organization.'
+        );
+      }
       if (db.users.some((u) => u.email.toLowerCase() === adminEmail)) {
         throw new ApiHttpError(409, 'EMAIL_EXISTS', 'An account with this administrator email already exists.');
       }
@@ -15440,6 +15550,11 @@ export class FocusBackendService {
     return {
       isRootSuperAdmin: Boolean(actor.isRootSuperAdmin),
       officialRootOwnerEmail: db.platformSettings?.officialRootOwnerEmail ?? getOfficialRootOwnerEmail(),
+      officialRootOwnerName: db.platformSettings?.officialRootOwnerName ?? OFFICIAL_ROOT_PLATFORM_OWNER_NAME,
+      officialRootOwnerIdentificationCode: isVerifiedOfficialRootPlatformOwner(actor)
+        ? db.platformSettings?.officialRootOwnerIdentificationCode ??
+          OFFICIAL_ROOT_PLATFORM_OWNER_IDENTIFICATION_CODE
+        : undefined,
       platformSettings: db.platformSettings,
       platformPlans: db.platformPlans ?? DEFAULT_PLATFORM_PLANS,
       superAdmins,
@@ -16340,6 +16455,13 @@ export class FocusBackendService {
     const displayName = (input.displayName ?? '').trim();
     if (displayName.length < 2 || !email.includes('@') || email.length < 5) {
       throw new ApiHttpError(400, 'INVALID_INPUT', 'Valid display name and email address are required.');
+    }
+    if (isReservedRootOwnerEmail(email)) {
+      throw new ApiHttpError(
+        403,
+        'RESERVED_ROOT_OWNER_EMAIL',
+        'The official Root Platform Owner email is reserved and cannot be invited as a secondary Super Admin.'
+      );
     }
 
     const snap = this.store.read();

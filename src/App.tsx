@@ -1,5 +1,6 @@
 import { ArrowRight, KeyRound, Lock, LogIn, ShieldCheck, Sparkles } from 'lucide-react';
 import { MotionConfig } from 'motion/react';
+import { useEffect } from 'react';
 import { AuthPortalModal } from './components/focus-ui/AuthPortalModal';
 import { AppSplashOverlay } from './components/pwa/PWAControls';
 import { ActivityView } from './components/views/ActivityView';
@@ -312,6 +313,12 @@ function FocusApplication() {
     route.section === 'overview' || route.section === 'pricing';
   const role = workspace?.currentUser.role;
   const isPlatformOwner = role === 'platform:platform_admin';
+
+  useEffect(() => {
+    if (!loading && isAuthenticated && isPlatformOwner && route.section === 'home') {
+      navigateTo('super-admin');
+    }
+  }, [loading, isAuthenticated, isPlatformOwner, route.section, navigateTo]);
   const hasDelegatedAdmin =
     hasAdminPermission('manage_users') ||
     hasAdminPermission('manage_teams') ||

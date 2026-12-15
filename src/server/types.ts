@@ -1278,6 +1278,7 @@ export interface UserAccountRecord {
   organizationId: string;
   role: AppRole;
   isRootSuperAdmin?: boolean;
+  identificationCode?: string;
   adminPermissions?: AdminPermissionKey[];
   customPermissions?: UserCustomPermissions;
   phoneNumber?: string;
@@ -1863,6 +1864,8 @@ export interface PlatformSettingsRecord {
   schemaVersion: number;
   rootSuperAdminUserId?: string;
   officialRootOwnerEmail?: string;
+  officialRootOwnerName?: string;
+  officialRootOwnerIdentificationCode?: string;
   platformName: string;
   supportEmail: string;
   allowAdditionalSuperAdmins: boolean;

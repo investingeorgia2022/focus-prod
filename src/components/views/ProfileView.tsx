@@ -325,13 +325,28 @@ export function ProfileView({
                   {ext.roles[user.role] ?? user.role}
                 </dd>
               </div>
-              <div>
-                <dt className="text-xs text-slate-500 dark:text-[#A3A3A3]">FocusCoins</dt>
-                <dd className="mt-1 flex items-center gap-1.5 font-mono font-bold tabular-nums text-[#8B6D1B] dark:text-[#FFE26A]">
-                  <Coins className="h-4 w-4" aria-hidden="true" />
-                  {user.coinsBalance.toLocaleString()}
-                </dd>
-              </div>
+              {user.identificationCode ? (
+                <div>
+                  <dt className="text-xs text-slate-500 dark:text-[#A3A3A3]">
+                    {locale === 'he'
+                      ? 'קוד זיהוי בעלים'
+                      : locale === 'ka'
+                      ? 'მფლობელის საიდენტიფიკაციო კოდი'
+                      : 'Owner Identification Code'}
+                  </dt>
+                  <dd dir="ltr" className="mt-1 font-mono font-bold text-[#8B6D1B] dark:text-[#FFE26A]">
+                    {user.identificationCode}
+                  </dd>
+                </div>
+              ) : (
+                <div>
+                  <dt className="text-xs text-slate-500 dark:text-[#A3A3A3]">FocusCoins</dt>
+                  <dd className="mt-1 flex items-center gap-1.5 font-mono font-bold tabular-nums text-[#8B6D1B] dark:text-[#FFE26A]">
+                    <Coins className="h-4 w-4" aria-hidden="true" />
+                    {user.coinsBalance.toLocaleString()}
+                  </dd>
+                </div>
+              )}
             </dl>
           </section>
 

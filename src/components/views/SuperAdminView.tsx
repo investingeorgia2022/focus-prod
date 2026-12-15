@@ -333,9 +333,18 @@ export function SuperAdminView({
     platformControlOverview?.officialRootOwnerEmail ??
     platformControlOverview?.platformSettings?.officialRootOwnerEmail ??
     'noamiosefi@gmail.com';
+  const officialRootName =
+    platformControlOverview?.officialRootOwnerName ??
+    platformControlOverview?.platformSettings?.officialRootOwnerName ??
+    'Noam Iosefi';
   const isRootSuperAdmin = Boolean(
     platformControlOverview?.isRootSuperAdmin ?? workspace.currentUser.isRootSuperAdmin
   );
+  const officialRootIdentificationCode = isRootSuperAdmin
+    ? workspace.currentUser.identificationCode ??
+      platformControlOverview?.officialRootOwnerIdentificationCode ??
+      ''
+    : '';
 
   const handleStepUpVerify = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -590,9 +599,24 @@ export function SuperAdminView({
                 {isRootSuperAdmin ? saCopy.header.rootTag : saCopy.header.secondaryTag}
               </span>
               <span className="text-slate-400 dark:text-white/30">·</span>
+              <span className="font-semibold text-slate-900 dark:text-[#FFFFFF]">
+                {isRootSuperAdmin ? workspace.currentUser.displayName : officialRootName}
+              </span>
+              <span className="text-slate-400 dark:text-white/30">·</span>
               <span dir="ltr" className="font-mono text-[11px] text-slate-700 dark:text-[#E8D59A]">
                 {officialRootEmail}
               </span>
+              {officialRootIdentificationCode && (
+                <>
+                  <span className="text-slate-400 dark:text-white/30">·</span>
+                  <span
+                    dir="ltr"
+                    className="rounded-md border border-[#F5C518]/40 bg-[#F5C518]/10 px-2 py-0.5 font-mono text-[11px] font-bold text-[#8B6D1B] dark:text-[#FFE26A]"
+                  >
+                    ID: {officialRootIdentificationCode}
+                  </span>
+                </>
+              )}
             </div>
             <h1 className="font-display mt-2 text-2xl font-bold tracking-tight text-slate-950 dark:text-[#FFFFFF] sm:text-3xl">
               {saCopy.header.title}
@@ -901,8 +925,9 @@ export function SuperAdminView({
                   <span className="text-slate-500 dark:text-[#A3A3A3]">
                     {saCopy.overview.rootIdentityLabel}
                   </span>
-                  <span dir="ltr" className="font-mono font-semibold text-slate-900 dark:text-[#FFE26A]">
-                    {officialRootEmail}
+                  <span dir="ltr" className="text-right font-mono font-semibold text-slate-900 dark:text-[#FFE26A]">
+                    {officialRootName} · {officialRootEmail}
+                    {officialRootIdentificationCode ? ` · ID: ${officialRootIdentificationCode}` : ''}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
@@ -2656,9 +2681,22 @@ export function SuperAdminView({
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500 dark:text-[#A3A3A3]">
                   {saCopy.settings.officialRootLabel}{' '}
+                  <span className="font-semibold text-slate-900 dark:text-[#FFFFFF]">
+                    {officialRootName}
+                  </span>{' '}
+                  ·{' '}
                   <span dir="ltr" className="font-mono font-semibold text-[#8B6D1B] dark:text-[#FFE26A]">
                     {officialRootEmail}
-                  </span>{' '}
+                  </span>
+                  {officialRootIdentificationCode && (
+                    <>
+                      {' '}
+                      ·{' '}
+                      <span dir="ltr" className="font-mono font-semibold text-[#8B6D1B] dark:text-[#FFE26A]">
+                        ID: {officialRootIdentificationCode}
+                      </span>
+                    </>
+                  )}{' '}
                   {saCopy.settings.immutableRootNote}
                 </p>
               </div>
@@ -2908,6 +2946,11 @@ export function SuperAdminView({
                     <div>
                       <p className="font-semibold text-slate-950 dark:text-[#FFFFFF]">
                         {sa.displayName} · <span dir="ltr" className="font-mono">{sa.email}</span>
+                        {sa.identificationCode ? (
+                          <span dir="ltr" className="ml-2 font-mono text-[11px] text-[#8B6D1B] dark:text-[#FFE26A]">
+                            · ID: {sa.identificationCode}
+                          </span>
+                        ) : null}
                       </p>
                       <p className="mt-0.5 text-[11px] text-slate-500 dark:text-[#A3A3A3]">
                         {sa.isRootSuperAdmin
