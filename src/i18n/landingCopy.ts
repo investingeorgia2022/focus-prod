@@ -244,9 +244,9 @@ const EN_LANDING: PublicLandingCopy = {
       },
       {
         num: '02',
-        title: 'Inconsistent evaluation criteria',
+        title: 'Bonuses without a system',
         description:
-          'Without shared standards, similar achievements earn very different bonuses across managers and teams.',
+          'Without clear metrics, bonuses do not always reach the people who truly deserve them.',
       },
       {
         num: '03',
@@ -654,9 +654,9 @@ const HE_LANDING: PublicLandingCopy = {
       },
       {
         num: '02',
-        title: 'אמות מידה לא אחידות',
+        title: 'בונוסים בלי שיטה',
         description:
-          'בלי קריטריונים משותפים, הישגים דומים מקבלים הערכה ובונוסים שונים בין מנהלים וצוותים.',
+          'כשאין מדדים ברורים, הבונוסים לא תמיד מגיעים למי שבאמת מגיע לו.',
       },
       {
         num: '03',
@@ -1064,9 +1064,9 @@ const KA_LANDING: PublicLandingCopy = {
       },
       {
         num: '02',
-        title: 'არათანმიმდევრული შეფასების კრიტერიუმები',
+        title: 'ბონუსები სისტემის გარეშე',
         description:
-          'საერთო წესების გარეშე მსგავსმა წვლილმა შეიძლება სრულიად განსხვავებული ბონუსი მოიტანოს.',
+          'მკაფიო მაჩვენებლების გარეშე ბონუსები ყოველთვის არ ხვდება მას, ვინც ამას ნამდვილად იმსახურებს.',
       },
       {
         num: '03',

@@ -2116,12 +2116,15 @@ export class FocusBackendService {
         type: TransactionalEmailType;
         variables: Record<string, string>;
       }) => Promise<EmailDeliveryResult>;
+      ephemeralRelationalMode?: boolean;
     }
   ) {
     this.store = store;
     this.emailDispatcher = options?.emailDispatcher ?? sendTransactionalEmail;
-    this.syncCuratedCatalogDefaults();
-    this.migrateEnterpriseCollections();
+    if (!options?.ephemeralRelationalMode) {
+      this.syncCuratedCatalogDefaults();
+      this.migrateEnterpriseCollections();
+    }
     this.rebuildTenantIndexes(this.store.read());
   }
 
@@ -2583,6 +2586,8 @@ export class FocusBackendService {
     const configuredRootPasswordCheck = configuredRootPassword
       ? validatePasswordStrength(configuredRootPassword)
       : null;
+    const hasValidEnvRootPassword =
+      Boolean(configuredRootPassword) && Boolean(configuredRootPasswordCheck?.valid);
     if (configuredRootPassword && configuredRootPasswordCheck && !configuredRootPasswordCheck.valid) {
       console.warn(
         '[FOCUS Auth] ROOT_PLATFORM_OWNER_PASSWORD is set but does not meet minimum password strength requirements; root credential provisioning skipped.'
@@ -2591,10 +2596,15 @@ export class FocusBackendService {
     const existingOfficialRoot = db.users.find(
       (u) => u.email.toLowerCase() === configuredRootEmail
     );
+    const canSyncExistingRootRecord =
+      Boolean(existingOfficialRoot) &&
+      (hasValidEnvRootPassword || existingOfficialRoot!.role === 'platform:platform_admin');
     const unauthorizedRootUsers = db.users.some(
       (u) =>
         (enforceOfficialEmail && u.isRootSuperAdmin && u.email.toLowerCase() !== configuredRootEmail) ||
-        (Boolean(u.identificationCode) && u.email.toLowerCase() !== OFFICIAL_ROOT_PLATFORM_OWNER_EMAIL)
+        (Boolean(u.identificationCode) &&
+          (u.email.toLowerCase() !== OFFICIAL_ROOT_PLATFORM_OWNER_EMAIL ||
+            u.role !== 'platform:platform_admin'))
     );
     const validRootExists = db.users.some(
       (u) =>
@@ -2604,12 +2614,11 @@ export class FocusBackendService {
     );
     const hasRootFlag = db.users.some((u) => u.role === 'platform:platform_admin' && u.isRootSuperAdmin);
     const needsEnvRootProvision =
-      Boolean(configuredRootPassword) &&
-      Boolean(configuredRootPasswordCheck?.valid) &&
+      hasValidEnvRootPassword &&
       !existingOfficialRoot &&
       !validRootExists;
     const needsEnvRootSync =
-      Boolean(existingOfficialRoot) &&
+      canSyncExistingRootRecord &&
       (existingOfficialRoot!.role !== 'platform:platform_admin' ||
         !existingOfficialRoot!.isRootSuperAdmin ||
         existingOfficialRoot!.status !== 'active' ||
@@ -2619,8 +2628,7 @@ export class FocusBackendService {
           (existingOfficialRoot!.identificationCode !== OFFICIAL_ROOT_PLATFORM_OWNER_IDENTIFICATION_CODE ||
             !existingOfficialRoot!.displayName?.trim() ||
             existingOfficialRoot!.displayName === 'Root Platform Owner')) ||
-        (Boolean(configuredRootPassword) &&
-          Boolean(configuredRootPasswordCheck?.valid) &&
+        (hasValidEnvRootPassword &&
           (!existingOfficialRoot!.passwordHash ||
             !verifyPassword(configuredRootPassword!, existingOfficialRoot!.passwordHash))));
     const needsRootAssign =
@@ -2671,21 +2679,29 @@ export class FocusBackendService {
     this.store.update((draft) => {
       this.ensureSecurityCollections(draft);
 
-      // 0. Strip any unauthorized ROOT flag or identificationCode outside official identity
+      // 0. Strip any unauthorized ROOT flag or identificationCode outside verified platform admin identity
       for (const u of draft.users) {
         if (enforceOfficialEmail && u.isRootSuperAdmin && u.email.toLowerCase() !== configuredRootEmail) {
           u.isRootSuperAdmin = false;
         }
-        if (u.identificationCode && u.email.toLowerCase() !== OFFICIAL_ROOT_PLATFORM_OWNER_EMAIL) {
+        if (
+          u.identificationCode &&
+          (u.email.toLowerCase() !== OFFICIAL_ROOT_PLATFORM_OWNER_EMAIL ||
+            u.role !== 'platform:platform_admin')
+        ) {
           delete u.identificationCode;
         }
       }
 
-      // 0a. Preserve & verify existing official Root Platform Owner without creating duplicates
+      // 0a. Preserve & verify existing official Root Platform Owner without creating duplicates.
+      // Never promote a non-admin account solely by email unless ROOT_PLATFORM_OWNER_PASSWORD is set & verified.
       const existingDraftRoot = draft.users.find(
         (u) => u.email.toLowerCase() === configuredRootEmail
       );
-      if (existingDraftRoot) {
+      if (
+        existingDraftRoot &&
+        (hasValidEnvRootPassword || existingDraftRoot.role === 'platform:platform_admin')
+      ) {
         let roleOrStatusFixed = false;
         let credentialsSynced = false;
         if (existingDraftRoot.role !== 'platform:platform_admin') {
@@ -2723,12 +2739,11 @@ export class FocusBackendService {
           }
         }
         if (
-          configuredRootPassword &&
-          configuredRootPasswordCheck?.valid &&
+          hasValidEnvRootPassword &&
           (!existingDraftRoot.passwordHash ||
-            !verifyPassword(configuredRootPassword, existingDraftRoot.passwordHash))
+            !verifyPassword(configuredRootPassword!, existingDraftRoot.passwordHash))
         ) {
-          existingDraftRoot.passwordHash = hashPassword(configuredRootPassword);
+          existingDraftRoot.passwordHash = hashPassword(configuredRootPassword!);
           credentialsSynced = true;
         }
         if (roleOrStatusFixed || credentialsSynced) {

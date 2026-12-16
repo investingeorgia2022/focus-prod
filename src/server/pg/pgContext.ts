@@ -1,0 +1,384 @@
+import type { Pool as PgPoolType } from 'pg';
+import { hashOpaqueSecret } from '../authCrypto.ts';
+import { ApiHttpError } from '../focusBackend.ts';
+import {
+  redactPostgresUri,
+  resolvePostgresSslConfig,
+  type PostgresPoolLike,
+} from '../pgPersistentStore.ts';
+import type { AppDomain, AppRole } from '../types.ts';
+
+export interface PgQueryResult<T = Record<string, unknown>> {
+  rows: T[];
+  rowCount?: number | null;
+}
+
+export interface PgClientLike {
+  query<T = Record<string, unknown>>(text: string, values?: unknown[]): Promise<PgQueryResult<T>>;
+  release?: () => void;
+}
+
+export interface DbSessionContext {
+  readonly userId: string;
+  readonly organizationId: string;
+  readonly role: AppRole;
+  readonly domain: AppDomain;
+  readonly stepUpVerifiedUntil?: string;
+  readonly rawToken: string;
+  readonly sessionHash: string;
+}
+
+export interface PgPingResult {
+  readonly ok: boolean;
+  readonly engine: 'postgresql';
+  readonly mode: 'relational';
+  readonly jsonbRuntimeDecommissioned: boolean;
+  readonly latencyMs: number;
+  readonly revision: number;
+  readonly migrationVersion: number;
+  readonly migrationName?: string;
+  readonly error?: string;
+}
+
+export interface PgRateLimitDecision {
+  readonly allowed: boolean;
+  readonly currentCount: number;
+  readonly retryAfterSeconds: number;
+}
+
+export interface PgMaintenanceCleanupResult {
+  readonly acquiredLock: boolean;
+  readonly prunedSessions: number;
+  readonly prunedPasswordResets: number;
+  readonly prunedEmailVerifications: number;
+  readonly prunedLoginChallenges: number;
+  readonly prunedContextClaims: number;
+  readonly prunedRateLimits: number;
+}
+
+interface PgErrorShape {
+  code?: string;
+  message?: string;
+  constraint?: string;
+  detail?: string;
+}
+
+function toIsoOptional(value: unknown): string | undefined {
+  if (!value) return undefined;
+  if (value instanceof Date) return Number.isFinite(value.getTime()) ? value.toISOString() : undefined;
+  if (typeof value === 'string') {
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) ? new Date(parsed).toISOString() : undefined;
+  }
+  return undefined;
+}
+
+export function mapPgErrorToApi(err: unknown): Error {
+  if (err instanceof ApiHttpError) {
+    return err;
+  }
+  const pgErr = (err && typeof err === 'object' ? err : {}) as PgErrorShape;
+  const code = String(pgErr.code ?? '');
+  const rawMsg = String(pgErr.message ?? '');
+  const safeMsg = redactPostgresUri(rawMsg);
+
+  // Domain sentinel tokens raised inside PL/pgSQL RPCs
+  const upperMsg = rawMsg.toUpperCase();
+  if (
+    upperMsg.includes('INVALID_OR_EXPIRED_SESSION') ||
+    upperMsg.includes('SESSION_NOT_FOUND') ||
+    upperMsg.includes('INVALID_SESSION_TOKEN') ||
+    upperMsg.includes('AUTHENTICATED_CONTEXT_REQUIRED')
+  ) {
+    return new ApiHttpError(401, 'UNAUTHORIZED', 'Authentication session is missing or expired.');
+  }
+  if (upperMsg.includes('EMAIL_EXISTS') || code === '23505') {
+    if (upperMsg.includes('SUBDOMAIN_ALREADY_TAKEN')) {
+      return new ApiHttpError(409, 'SUBDOMAIN_TAKEN', 'This custom subdomain is already claimed.');
+    }
+    return new ApiHttpError(409, 'CONFLICT', 'A matching record already exists.');
+  }
+  if (upperMsg.includes('SETUP_ALREADY_COMPLETE')) {
+    return new ApiHttpError(409, 'SETUP_ALREADY_COMPLETE', 'Initial platform administrator setup is already complete.');
+  }
+  if (upperMsg.includes('SEATS_IN_USE')) {
+    return new ApiHttpError(409, 'SEATS_IN_USE', safeMsg || 'Active seats exceed requested seat limit.');
+  }
+  if (upperMsg.includes('SEAT_LIMIT_EXCEEDED')) {
+    return new ApiHttpError(403, 'SEAT_LIMIT_EXCEEDED', 'Organization seat limit has been reached.');
+  }
+  if (upperMsg.includes('RESERVED_ROOT_OWNER_EMAIL')) {
+    return new ApiHttpError(403, 'RESERVED_ROOT_OWNER_EMAIL', 'This email address is reserved for the official Root Platform Owner.');
+  }
+  if (upperMsg.includes('ROOT_SUPER_ADMIN_ONLY')) {
+    return new ApiHttpError(403, 'ROOT_SUPER_ADMIN_ONLY', 'Only the official Root Platform Owner can perform this action.');
+  }
+  if (upperMsg.includes('ROOT_SUPER_ADMIN_PROTECTED')) {
+    return new ApiHttpError(403, 'ROOT_SUPER_ADMIN_PROTECTED', 'The official Root Platform Owner account is protected.');
+  }
+  if (upperMsg.includes('PLATFORM_PRIVACY_BOUNDARY_DENIED') || upperMsg.includes('PLATFORM_PRIVACY_DENIED')) {
+    return new ApiHttpError(403, 'PLATFORM_PRIVACY_BOUNDARY_DENIED', 'Platform Owner access to internal tenant operations is strictly blocked.');
+  }
+  if (upperMsg.includes('ENTITLEMENT_UPGRADE_REQUIRED')) {
+    return new ApiHttpError(403, 'ENTITLEMENT_UPGRADE_REQUIRED', 'Your current subscription plan does not include this feature.');
+  }
+  if (upperMsg.includes('ORG_ACCESS_BLOCKED') || upperMsg.includes('SUBSCRIPTION_LOCKED')) {
+    return new ApiHttpError(403, 'ORG_ACCESS_BLOCKED', 'Organization access is currently restricted.');
+  }
+  if (upperMsg.includes('RUNTIME_APP_STATE_DECOMMISSIONED')) {
+    return new ApiHttpError(500, 'RUNTIME_APP_STATE_DECOMMISSIONED', 'Legacy JSONB state RPC is decommissioned in Stage 2B.9.');
+  }
+
+  if (code === '42501') {
+    return new ApiHttpError(403, 'FORBIDDEN', 'Permission denied by database security policy.');
+  }
+  if (code === 'P0002') {
+    return new ApiHttpError(404, 'NOT_FOUND', 'Requested record was not found.');
+  }
+  if (code === '22023' || code === '23514' || code === '23502' || code === '22P02') {
+    return new ApiHttpError(400, 'INVALID_INPUT', 'One or more request parameters failed validation.');
+  }
+  if (code === '23503') {
+    return new ApiHttpError(409, 'REFERENCE_CONFLICT', 'Operation conflicts with linked relational records.');
+  }
+
+  if (err instanceof Error) {
+    return new ApiHttpError(500, 'DATABASE_ERROR', process.env.NODE_ENV === 'production' ? 'Database operation failed.' : safeMsg);
+  }
+  return new ApiHttpError(500, 'DATABASE_ERROR', 'Database operation failed.');
+}
+
+export class PgRelationalContext {
+  readonly engine = 'postgresql' as const;
+  readonly mode = 'relational' as const;
+  private readonly pool: PostgresPoolLike;
+  private readonly connectionLabel: string;
+  private closed = false;
+
+  private constructor(pool: PostgresPoolLike, connectionLabel: string) {
+    this.pool = pool;
+    this.connectionLabel = connectionLabel;
+  }
+
+  static async connect(options: {
+    connectionString: string;
+    pool?: PostgresPoolLike;
+  }): Promise<PgRelationalContext> {
+    if (options.pool) {
+      return new PgRelationalContext(options.pool, redactPostgresUri(options.connectionString || 'postgresql://injected'));
+    }
+    const cleanUri = options.connectionString.trim();
+    if (!cleanUri) {
+      throw new Error('DATABASE_URL is required to initialize PgRelationalContext.');
+    }
+    const pgMod = await import('pg');
+    const PoolCtor = pgMod.Pool as unknown as new (config: Record<string, unknown>) => PgPoolType & PostgresPoolLike;
+    const pool = new PoolCtor({
+      connectionString: cleanUri,
+      ssl: resolvePostgresSslConfig(cleanUri),
+      max: Math.max(2, Math.min(50, Number(process.env.PG_POOL_MAX ?? 12) || 12)),
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 5_000,
+      application_name: process.env.K_SERVICE?.trim() || 'focus-rewards-relational-api',
+    });
+    (pool as unknown as { on?: (event: string, cb: (err: Error) => void) => void }).on?.('error', (err) => {
+      console.error('[FOCUS PG Pool]', redactPostgresUri(err.message));
+    });
+    return new PgRelationalContext(pool, redactPostgresUri(cleanUri));
+  }
+
+  getConnectionLabel(): string {
+    return this.connectionLabel;
+  }
+
+  async query<T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<PgQueryResult<T>> {
+    try {
+      return (await this.pool.query(sql, params)) as PgQueryResult<T>;
+    } catch (err) {
+      throw mapPgErrorToApi(err);
+    }
+  }
+
+  async withPublicTx<T>(fn: (client: PgClientLike) => Promise<T>): Promise<T> {
+    const client = (await this.pool.connect()) as unknown as PgClientLike;
+    try {
+      await client.query('BEGIN');
+      const result = await fn(client);
+      await client.query('COMMIT');
+      return result;
+    } catch (err) {
+      try {
+        await client.query('ROLLBACK');
+      } catch {
+        // Ignore rollback cleanup failure
+      }
+      throw mapPgErrorToApi(err);
+    } finally {
+      client.release?.();
+    }
+  }
+
+  async withSessionTx<T>(
+    rawSessionToken: string,
+    fn: (client: PgClientLike, sessionCtx: DbSessionContext) => Promise<T>
+  ): Promise<T> {
+    const token = rawSessionToken?.trim();
+    if (!token || token.length < 16) {
+      throw new ApiHttpError(401, 'UNAUTHORIZED', 'Authentication session token is required.');
+    }
+    const client = (await this.pool.connect()) as unknown as PgClientLike;
+    try {
+      await client.query('BEGIN');
+      const res = await client.query<{
+        user_id: string;
+        organization_id: string;
+        role: string;
+        domain: string;
+        step_up_verified_until: Date | string | null;
+      }>('SELECT * FROM public.auth_init_session_context($1)', [token]);
+
+      const row = res.rows[0];
+      if (!row || !row.user_id || !row.organization_id || !row.role) {
+        throw new ApiHttpError(401, 'INVALID_OR_EXPIRED_SESSION', 'Session expired or invalid.');
+      }
+
+      const sessionCtx: DbSessionContext = {
+        userId: row.user_id,
+        organizationId: row.organization_id,
+        role: row.role as AppRole,
+        domain: (row.domain === 'school' || row.domain === 'platform' ? row.domain : 'work') as AppDomain,
+        stepUpVerifiedUntil: toIsoOptional(row.step_up_verified_until),
+        rawToken: token,
+        sessionHash: hashOpaqueSecret(token),
+      };
+
+      const result = await fn(client, sessionCtx);
+      await client.query('COMMIT');
+      return result;
+    } catch (err) {
+      try {
+        await client.query('ROLLBACK');
+      } catch {
+        // Ignore rollback cleanup failure
+      }
+      throw mapPgErrorToApi(err);
+    } finally {
+      client.release?.();
+    }
+  }
+
+  async checkRateLimit(
+    bucketKey: string,
+    windowMs: number,
+    maxRequests: number
+  ): Promise<PgRateLimitDecision> {
+    const res = await this.query<{
+      allowed: boolean;
+      current_count: number;
+      retry_after_seconds: number;
+    }>('SELECT allowed, current_count, retry_after_seconds FROM public.rate_limit_check_and_increment($1, $2, $3)', [
+      bucketKey,
+      Math.max(1000, Math.round(windowMs)),
+      Math.max(1, Math.round(maxRequests)),
+    ]);
+    const row = res.rows[0];
+    return {
+      allowed: row ? Boolean(row.allowed) : true,
+      currentCount: row ? Number(row.current_count ?? 1) : 1,
+      retryAfterSeconds: row ? Number(row.retry_after_seconds ?? 0) : 0,
+    };
+  }
+
+  async runMaintenanceCleanup(retentionDays = 7): Promise<PgMaintenanceCleanupResult> {
+    const res = await this.query<{
+      acquired_lock: boolean;
+      pruned_sessions: number;
+      pruned_password_resets: number;
+      pruned_email_verifications: number;
+      pruned_login_challenges: number;
+      pruned_context_claims: number;
+      pruned_rate_limits: number;
+    }>('SELECT * FROM public.auth_run_maintenance_cleanup($1)', [retentionDays]);
+    const row = res.rows[0];
+    return {
+      acquiredLock: Boolean(row?.acquired_lock),
+      prunedSessions: Number(row?.pruned_sessions ?? 0),
+      prunedPasswordResets: Number(row?.pruned_password_resets ?? 0),
+      prunedEmailVerifications: Number(row?.pruned_email_verifications ?? 0),
+      prunedLoginChallenges: Number(row?.pruned_login_challenges ?? 0),
+      prunedContextClaims: Number(row?.pruned_context_claims ?? 0),
+      prunedRateLimits: Number(row?.pruned_rate_limits ?? 0),
+    };
+  }
+
+  async ping(): Promise<PgPingResult> {
+    const started = Date.now();
+    try {
+      const migRes = await this.pool.query(
+        'SELECT version, name FROM public.schema_migrations ORDER BY version DESC LIMIT 1'
+      );
+      const topRow = migRes.rows[0] as { version?: number; name?: string } | undefined;
+      const migrationVersion = Number(topRow?.version ?? 0);
+      const migrationName = typeof topRow?.name === 'string' ? topRow.name : undefined;
+
+      let jsonbRuntimeDecommissioned = migrationVersion >= 16;
+      try {
+        const capRes = await this.pool.query(
+          `SELECT
+             EXISTS (
+               SELECT 1 FROM pg_proc p
+               JOIN pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'public' AND p.proname = 'auth_init_session_context'
+             ) AS has_ctx,
+             COALESCE(has_function_privilege(current_user, 'public.runtime_app_state_load(text)', 'EXECUTE'), FALSE) AS load_exec,
+             COALESCE(has_function_privilege(current_user, 'public.runtime_app_state_save(text, bigint, jsonb)', 'EXECUTE'), FALSE) AS save_exec`
+        );
+        const cap = capRes.rows[0] as
+          | { has_ctx?: boolean; load_exec?: boolean; save_exec?: boolean }
+          | undefined;
+        if (cap) {
+          jsonbRuntimeDecommissioned = Boolean(
+            migrationVersion >= 16 && cap.has_ctx && !cap.load_exec && !cap.save_exec
+          );
+        }
+      } catch {
+        // Fallback cleanly when mocked test pool handles simplified queries
+      }
+
+      const latencyMs = Math.max(0, Date.now() - started);
+      const ok = migrationVersion >= 16 && jsonbRuntimeDecommissioned;
+      return {
+        ok,
+        engine: 'postgresql',
+        mode: 'relational',
+        jsonbRuntimeDecommissioned,
+        latencyMs,
+        revision: migrationVersion,
+        migrationVersion,
+        migrationName,
+        ...(ok
+          ? {}
+          : {
+              error: `Stage 2B.9 relational migration 016 required (detected version=${migrationVersion}, decommissioned=${jsonbRuntimeDecommissioned}).`,
+            }),
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        engine: 'postgresql',
+        mode: 'relational',
+        jsonbRuntimeDecommissioned: false,
+        latencyMs: Math.max(0, Date.now() - started),
+        revision: 0,
+        migrationVersion: 0,
+        error: err instanceof Error ? redactPostgresUri(err.message) : 'PostgreSQL health check failed.',
+      };
+    }
+  }
+
+  async close(): Promise<void> {
+    if (this.closed) return;
+    this.closed = true;
+    await this.pool.end();
+  }
+}
