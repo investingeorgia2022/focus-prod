@@ -78,6 +78,8 @@ import {
   type WorkspaceSubscriptionSummary,
 } from '../services/focusApiClient';
 import { setBonusAuthToken } from '../services/bonusApiClient';
+import { setCompetitiveGoalsAuthToken } from '../services/competitiveGoalsApiClient';
+import { setThreeModulesAuthToken } from '../services/threeModulesApiClient';
 
 export type AuthModalTab =
   | 'signin'
@@ -1038,8 +1040,12 @@ export function FocusAppProvider({ children }: { children: React.ReactNode }) {
   const [authToken, setAuthToken] = useState<string | null>(null);
   useEffect(() => {
     setBonusAuthToken(authToken);
+    setCompetitiveGoalsAuthToken(authToken);
+    setThreeModulesAuthToken(authToken);
     return () => {
       setBonusAuthToken(null);
+      setCompetitiveGoalsAuthToken(null);
+      setThreeModulesAuthToken(null);
     };
   }, [authToken]);
   const [publicBootstrap, setPublicBootstrap] = useState<PublicBootstrapPayload | null>(null);

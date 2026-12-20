@@ -4,6 +4,7 @@ export type PlatformSection =
   | 'focus'
   | 'activity'
   | 'tasks'
+  | 'goals'
   | 'rewards'
   | 'profile'
   | 'pricing'
@@ -12,6 +13,9 @@ export type PlatformSection =
   | 'loyalty'
   | 'admin'
   | 'bonus'
+  | 'roi'
+  | 'notifications'
+  | 'forecast'
   | 'super-admin'
   | 'subscriptions'
   | 'work';

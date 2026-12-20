@@ -9,6 +9,7 @@ export type AppRoute =
   | { readonly section: 'home' }
   | { readonly section: 'focus' }
   | { readonly section: 'tasks' }
+  | { readonly section: 'goals' }
   | { readonly section: 'activity' }
   | { readonly section: 'rewards' }
   | { readonly section: 'profile' }
@@ -17,6 +18,9 @@ export type AppRoute =
   | { readonly section: 'loyalty' }
   | { readonly section: 'admin' }
   | { readonly section: 'bonus' }
+  | { readonly section: 'roi' }
+  | { readonly section: 'notifications' }
+  | { readonly section: 'forecast' }
   | { readonly section: 'super-admin' }
   | { readonly section: 'subscriptions' }
   | { readonly section: 'pricing' }
@@ -36,6 +40,7 @@ const SINGLE_SEGMENT_SECTIONS: ReadonlySet<PlatformSection> = new Set([
   'home',
   'focus',
   'tasks',
+  'goals',
   'activity',
   'rewards',
   'profile',
@@ -44,6 +49,9 @@ const SINGLE_SEGMENT_SECTIONS: ReadonlySet<PlatformSection> = new Set([
   'loyalty',
   'admin',
   'bonus',
+  'roi',
+  'notifications',
+  'forecast',
   'super-admin',
   'subscriptions',
   'pricing',
@@ -73,6 +81,7 @@ export function parseRoute(rawPathname: string): AppRoute {
         | 'home'
         | 'focus'
         | 'tasks'
+        | 'goals'
         | 'activity'
         | 'rewards'
         | 'profile'
@@ -81,6 +90,9 @@ export function parseRoute(rawPathname: string): AppRoute {
         | 'loyalty'
         | 'admin'
         | 'bonus'
+        | 'roi'
+        | 'notifications'
+        | 'forecast'
         | 'super-admin'
         | 'subscriptions'
         | 'pricing',

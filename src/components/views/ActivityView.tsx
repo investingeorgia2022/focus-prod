@@ -8,10 +8,12 @@ import {
   Receipt,
   ShoppingBag,
   Timer,
+  Trophy,
 } from 'lucide-react';
 import { useFocusApp } from '../../context/FocusAppContext';
 import { APP_EXTENDED_COPY } from '../../i18n/appCopy';
 import { BONUS_COPY } from '../../i18n/bonusCopy';
+import { COMPETITIVE_GOALS_COPY } from '../../i18n/competitiveGoalsCopy';
 import {
   formatLocaleDateTime,
   localizeLedgerReason,
@@ -21,9 +23,10 @@ import {
 import { useI18n } from '../../i18n/I18nContext';
 import type { PlatformSection } from '../../types/navigation';
 import { EmployeeBonusPanel } from '../bonus/EmployeeBonusPanel';
+import { CompetitiveGoalsView } from '../goals/CompetitiveGoalsView';
 import { TasksGoalsView } from './TasksGoalsView';
 
-type ActivityTab = 'tasks' | 'bonuses' | 'sessions' | 'ledger' | 'redemptions';
+type ActivityTab = 'tasks' | 'goals' | 'bonuses' | 'sessions' | 'ledger' | 'redemptions';
 
 export function ActivityView({
   onNavigate,
@@ -79,6 +82,11 @@ export function ActivityView({
       label: copy.tabTasks,
       icon: ClipboardList,
       count: (workspace?.tasks.length ?? 0) + (workspace?.goals.length ?? 0),
+    },
+    {
+      id: 'goals',
+      label: COMPETITIVE_GOALS_COPY[locale].navLabel,
+      icon: Trophy,
     },
     {
       id: 'bonuses',
@@ -158,6 +166,7 @@ export function ActivityView({
 
       <div className="mt-6">
         {activeTab === 'tasks' && <TasksGoalsView onNavigate={onNavigate} embedded />}
+        {activeTab === 'goals' && <CompetitiveGoalsView embedded />}
         {activeTab === 'bonuses' && <EmployeeBonusPanel />}
 
         {activeTab === 'sessions' && (

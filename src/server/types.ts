@@ -1725,11 +1725,15 @@ export interface CoinLedgerRecord {
     | 'redemption_refund'
     | 'welcome_bonus'
     | 'customer_visit'
-    | 'bonus_award';
+    | 'bonus_award'
+    | 'goal_performance';
   amount: number;
   reason: string;
   actorId: string;
   actorName: string;
+  goalId?: string;
+  goalTitle?: string;
+  goalAssignmentId?: string;
   createdAt: string;
 }
 
@@ -2252,9 +2256,22 @@ export interface FocusDatabaseSchema {
   bonusApprovals?: import('./bonusTypes.ts').BonusApprovalStepRecord[];
   bonusDistributions?: import('./bonusTypes.ts').BonusDistributionRecord[];
   bonusAuditEvents?: import('./bonusTypes.ts').BonusAuditEventRecord[];
+  // Competitive Goals & Performance-Based FocusCoins collections (additive, relational parity in Migration 017)
+  competitiveGoals?: import('./competitiveGoalTypes.ts').CompetitiveGoalRecord[];
+  competitiveGoalAssignments?: import('./competitiveGoalTypes.ts').CompetitiveGoalAssignmentRecord[];
+  competitiveGoalPausePeriods?: import('./competitiveGoalTypes.ts').CompetitiveGoalPausePeriodRecord[];
+  competitiveGoalSubmissions?: import('./competitiveGoalTypes.ts').CompetitiveGoalSubmissionRecord[];
+  competitiveGoalRewardAwards?: import('./competitiveGoalTypes.ts').CompetitiveGoalRewardAwardRecord[];
+  // Business ROI, Smart Notifications & Performance Forecast collections (Migration 018)
+  businessRoiAssumptions?: import('./threeModulesTypes.ts').BusinessRoiAssumptionsRecord[];
+  notificationPreferences?: import('./threeModulesTypes.ts').NotificationPreferenceRecord[];
+  smartNotifications?: import('./threeModulesTypes.ts').SmartNotificationRecord[];
+  performanceTargets?: import('./threeModulesTypes.ts').PerformanceTargetRecord[];
 }
 
 export * from './bonusTypes.ts';
+export * from './competitiveGoalTypes.ts';
+export * from './threeModulesTypes.ts';
 
 
 

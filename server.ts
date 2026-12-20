@@ -11,7 +11,11 @@ import {
 } from './src/server/authCrypto.ts';
 import { getEmailServiceStatus, type EmailDeliveryResult, type TransactionalEmailType } from './src/server/emailService.ts';
 import { BonusBackendService } from './src/server/bonusBackend.ts';
+import { BusinessForecastService } from './src/server/businessForecastService.ts';
+import { BusinessRoiService } from './src/server/businessRoiService.ts';
+import { CompetitiveGoalBackendService } from './src/server/competitiveGoalBackend.ts';
 import { ApiHttpError, FocusBackendService } from './src/server/focusBackend.ts';
+import { SmartNotificationsService } from './src/server/smartNotificationsService.ts';
 import {
   resolveTrustProxyHops,
   startMaintenanceJobs,
@@ -130,6 +134,10 @@ export function createFocusAppWithStore(
   const pgDb = isPostgresStore(db) ? db : null;
   const service = new FocusBackendService(db, { emailDispatcher: options?.emailDispatcher });
   const bonusService = new BonusBackendService(db);
+  const competitiveGoalService = new CompetitiveGoalBackendService(db);
+  const businessRoiService = new BusinessRoiService(db);
+  const smartNotificationsService = new SmartNotificationsService(db);
+  const businessForecastService = new BusinessForecastService(db);
 
   const app = express();
   app.disable('x-powered-by');
@@ -144,6 +152,10 @@ export function createFocusAppWithStore(
   );
   app.locals.focusService = service;
   app.locals.bonusService = bonusService;
+  app.locals.competitiveGoalService = competitiveGoalService;
+  app.locals.businessRoiService = businessRoiService;
+  app.locals.smartNotificationsService = smartNotificationsService;
+  app.locals.businessForecastService = businessForecastService;
   app.locals.focusDb = db;
   app.locals.pgDb = pgDb;
   app.locals.trustProxyHops = trustProxyHops;
@@ -2544,6 +2556,278 @@ export function createFocusAppWithStore(
       next(err);
     }
   });
+
+  // =========================================================================
+  // COMPETITIVE GOALS, PERFORMANCE-BASED FOCUSCOINS & COMPLETION-TIME TRACKING
+  // =========================================================================
+
+  app.get('/api/competitive-goals', requireAuth, (req: AuthedRequest, res: Response, next: NextFunction) => {
+    try {
+      res.json(competitiveGoalService.getDashboard(req.auth!.userId));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post('/api/competitive-goals', requireAuth, async (req: AuthedRequest, res: Response, next: NextFunction) => {
+    try {
+      const created = await competitiveGoalService.createGoal(req.auth!.userId, req.body ?? {});
+      res.status(201).json(created);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post(
+    '/api/competitive-goals/assignments/:assignmentId/start',
+    requireAuth,
+    async (req: AuthedRequest, res: Response, next: NextFunction) => {
+      try {
+        const result = await competitiveGoalService.startGoal(
+          req.auth!.userId,
+          String(req.params.assignmentId)
+        );
+        res.json(result);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  app.post(
+    '/api/competitive-goals/assignments/:assignmentId/pause',
+    requireAuth,
+    async (req: AuthedRequest, res: Response, next: NextFunction) => {
+      try {
+        const reason = typeof req.body?.reason === 'string' ? req.body.reason : undefined;
+        const result = await competitiveGoalService.pauseGoal(
+          req.auth!.userId,
+          String(req.params.assignmentId),
+          reason
+        );
+        res.json(result);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  app.post(
+    '/api/competitive-goals/assignments/:assignmentId/resume',
+    requireAuth,
+    async (req: AuthedRequest, res: Response, next: NextFunction) => {
+      try {
+        const result = await competitiveGoalService.resumeGoal(
+          req.auth!.userId,
+          String(req.params.assignmentId)
+        );
+        res.json(result);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  app.post(
+    '/api/competitive-goals/assignments/:assignmentId/submit',
+    requireAuth,
+    async (req: AuthedRequest, res: Response, next: NextFunction) => {
+      try {
+        const result = await competitiveGoalService.submitGoalCompletion(
+          req.auth!.userId,
+          String(req.params.assignmentId),
+          {
+            note: typeof req.body?.note === 'string' ? req.body.note : undefined,
+            evidenceUrl: typeof req.body?.evidenceUrl === 'string' ? req.body.evidenceUrl : undefined,
+          }
+        );
+        res.json(result);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  app.post(
+    '/api/competitive-goals/assignments/:assignmentId/review',
+    requireAuth,
+    async (req: AuthedRequest, res: Response, next: NextFunction) => {
+      try {
+        const result = await competitiveGoalService.reviewGoalSubmission(
+          req.auth!.userId,
+          String(req.params.assignmentId),
+          req.body ?? {}
+        );
+        res.json(result);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  app.delete(
+    '/api/competitive-goals/:id',
+    requireAuth,
+    async (req: AuthedRequest, res: Response, next: NextFunction) => {
+      try {
+        const result = await competitiveGoalService.deleteGoal(
+          req.auth!.userId,
+          String(req.params.id)
+        );
+        res.json(result);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  // =========================================================================
+  // MODULE 1: BUSINESS ROI DASHBOARD
+  // =========================================================================
+
+  app.get('/api/roi', requireAuth, (req: AuthedRequest, res: Response, next: NextFunction) => {
+    try {
+      const rawPeriod = typeof req.query.period === 'string' ? req.query.period : 'monthly';
+      const period = rawPeriod === 'quarterly' || rawPeriod === 'yearly' ? rawPeriod : 'monthly';
+      res.json(businessRoiService.getDashboard(req.auth!.userId, period));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.put(
+    '/api/roi/assumptions',
+    requireAuth,
+    async (req: AuthedRequest, res: Response, next: NextFunction) => {
+      try {
+        const updated = await businessRoiService.updateAssumptions(req.auth!.userId, req.body ?? {});
+        res.json(updated);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  app.get('/api/roi/export', requireAuth, async (req: AuthedRequest, res: Response, next: NextFunction) => {
+    try {
+      const rawPeriod = typeof req.query.period === 'string' ? req.query.period : 'monthly';
+      const period = rawPeriod === 'quarterly' || rawPeriod === 'yearly' ? rawPeriod : 'monthly';
+      const format = req.query.format === 'excel' ? 'excel' : 'csv';
+      const exported = await businessRoiService.exportReport(req.auth!.userId, period, format);
+      res.setHeader('Content-Type', exported.contentType);
+      res.setHeader('Content-Disposition', `attachment; filename="${exported.filename}"`);
+      res.send(exported.content);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // =========================================================================
+  // MODULE 2: SMART NOTIFICATIONS
+  // =========================================================================
+
+  app.get(
+    '/api/smart-notifications',
+    requireAuth,
+    (req: AuthedRequest, res: Response, next: NextFunction) => {
+      try {
+        res.json(smartNotificationsService.getNotifications(req.auth!.userId));
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  app.post(
+    '/api/smart-notifications/sync',
+    requireAuth,
+    async (req: AuthedRequest, res: Response, next: NextFunction) => {
+      try {
+        res.json(await smartNotificationsService.syncForActor(req.auth!.userId));
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  app.post(
+    '/api/smart-notifications/read-all',
+    requireAuth,
+    async (req: AuthedRequest, res: Response, next: NextFunction) => {
+      try {
+        res.json(await smartNotificationsService.markAllRead(req.auth!.userId));
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  app.post(
+    '/api/smart-notifications/:id/read',
+    requireAuth,
+    async (req: AuthedRequest, res: Response, next: NextFunction) => {
+      try {
+        res.json(
+          await smartNotificationsService.markRead(req.auth!.userId, String(req.params.id))
+        );
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  app.put(
+    '/api/smart-notifications/preferences',
+    requireAuth,
+    async (req: AuthedRequest, res: Response, next: NextFunction) => {
+      try {
+        res.json(
+          await smartNotificationsService.updatePreferences(req.auth!.userId, req.body ?? {})
+        );
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  app.post(
+    '/api/smart-notifications/send',
+    requireAuth,
+    async (req: AuthedRequest, res: Response, next: NextFunction) => {
+      try {
+        res.status(201).json(
+          await smartNotificationsService.sendManagerNotice(req.auth!.userId, req.body ?? {})
+        );
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  // =========================================================================
+  // MODULE 3: BUSINESS PERFORMANCE FORECAST
+  // =========================================================================
+
+  app.get('/api/forecast', requireAuth, (req: AuthedRequest, res: Response, next: NextFunction) => {
+    try {
+      const periodType = req.query.periodType === 'quarterly' ? 'quarterly' : 'monthly';
+      res.json(businessForecastService.getForecast(req.auth!.userId, periodType));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.put(
+    '/api/forecast/targets',
+    requireAuth,
+    async (req: AuthedRequest, res: Response, next: NextFunction) => {
+      try {
+        res.json(await businessForecastService.upsertTarget(req.auth!.userId, req.body ?? {}));
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
 
   // Error Handler
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

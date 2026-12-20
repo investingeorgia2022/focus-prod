@@ -6,6 +6,10 @@ import { AppSplashOverlay } from './components/pwa/PWAControls';
 import { ActivityView } from './components/views/ActivityView';
 import { AdminControlCenterView } from './components/views/AdminControlCenterView';
 import { BonusManagementView } from './components/views/BonusManagementView';
+import { BusinessRoiView } from './components/analytics/BusinessRoiView';
+import { PerformanceForecastView } from './components/analytics/PerformanceForecastView';
+import { SmartNotificationsView } from './components/notifications/SmartNotificationsView';
+import { CompetitiveGoalsView } from './components/goals/CompetitiveGoalsView';
 import { CustomerLoyaltyView } from './components/views/CustomerLoyaltyView';
 import { FocusSessionView } from './components/views/FocusSessionView';
 import { HomeDashboardView } from './components/views/HomeDashboardView';
@@ -353,12 +357,16 @@ function FocusApplication() {
     route.section === 'focus' ||
     route.section === 'activity' ||
     route.section === 'tasks' ||
+    route.section === 'goals' ||
     route.section === 'rewards' ||
     route.section === 'teams' ||
     route.section === 'teacher' ||
     route.section === 'loyalty' ||
     route.section === 'admin' ||
     route.section === 'bonus' ||
+    route.section === 'roi' ||
+    route.section === 'notifications' ||
+    route.section === 'forecast' ||
     route.section === 'work';
 
   const showTrialBanner =
@@ -525,6 +533,7 @@ function FocusApplication() {
         {(route.section === 'activity' || route.section === 'tasks') && (
           <ActivityView onNavigate={(section) => navigateTo(section)} />
         )}
+        {route.section === 'goals' && <CompetitiveGoalsView />}
         {route.section === 'rewards' && (
           <RewardsStoreView onNavigate={(section) => navigateTo(section)} />
         )}
@@ -541,6 +550,9 @@ function FocusApplication() {
           <AdminControlCenterView onNavigate={(section) => navigateTo(section)} />
         )}
         {route.section === 'bonus' && <BonusManagementView />}
+        {route.section === 'roi' && <BusinessRoiView />}
+        {route.section === 'notifications' && <SmartNotificationsView />}
+        {route.section === 'forecast' && <PerformanceForecastView />}
         {route.section === 'work' && (
           <WorkModule
             activePage={route.page}

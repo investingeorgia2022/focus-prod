@@ -5,6 +5,8 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAutoHideHeader } from '../../hooks/useAutoHideHeader';
 import { APP_EXTENDED_COPY } from '../../i18n/appCopy';
 import { BONUS_COPY } from '../../i18n/bonusCopy';
+import { COMPETITIVE_GOALS_COPY } from '../../i18n/competitiveGoalsCopy';
+import { THREE_MODULES_COPY } from '../../i18n/threeModulesCopy';
 import { PUBLIC_LANDING_COPY } from '../../i18n/landingCopy';
 import { useI18n } from '../../i18n/I18nContext';
 import { localizeNotification } from '../../i18n/entityLocalizer';
@@ -157,12 +159,30 @@ export function TopNav({ activeSection, onNavigate }: TopNavProps) {
   const adminPortalLabel =
     locale === 'he' ? 'פורטל ניהול' : locale === 'ka' ? 'ადმინ პორტალი' : 'Admin Portal';
 
+  const goalsNavLabel = COMPETITIVE_GOALS_COPY[locale].navLabel;
+  const threeCopy = THREE_MODULES_COPY[locale].nav;
+  const canAccessExecutiveAnalytics =
+    !isPlatformOwner &&
+    (role === 'work:owner' ||
+      role === 'work:admin' ||
+      role === 'work:branch_admin' ||
+      role === 'work:manager' ||
+      role === 'school:admin' ||
+      role === 'school:branch_admin');
   const employeeNavItems: { id: PlatformSection; label: string }[] = [
     { id: 'home', label: t.ui.topNav.home },
     { id: 'focus', label: t.ui.topNav.focus },
+    { id: 'goals', label: goalsNavLabel },
     { id: 'rewards', label: t.ui.topNav.rewards },
     { id: 'activity', label: activityLabel },
     ...(canAccessBonusManagement ? [{ id: 'bonus' as PlatformSection, label: bonusNavLabel }] : []),
+    ...(canAccessExecutiveAnalytics
+      ? [
+          { id: 'roi' as PlatformSection, label: threeCopy.roi },
+          { id: 'forecast' as PlatformSection, label: threeCopy.forecast },
+        ]
+      : []),
+    { id: 'notifications', label: threeCopy.notifications },
     { id: 'profile', label: t.ui.topNav.profile },
   ];
 

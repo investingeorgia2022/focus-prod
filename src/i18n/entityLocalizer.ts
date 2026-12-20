@@ -1004,6 +1004,12 @@ export function localizeLedgerReason(entry: CoinLedgerRecord, locale: LocaleCode
   if (locale === 'en') return entry.reason;
   const r = entry.reason;
 
+  if (entry.source === 'goal_performance' && entry.goalTitle) {
+    return locale === 'he'
+      ? `תגמול ביצועים ליעד: ${entry.goalTitle}`
+      : `შესრულების ჯილდო მიზნისთვის: ${entry.goalTitle}`;
+  }
+
   const focusMatch = /^Completed (\d+)m (focus block|focus session|deep work sprint)$/i.exec(r);
   if (focusMatch) {
     const mins = focusMatch[1];
