@@ -68,6 +68,86 @@ export function isLoopbackOrSocketPgHost(hostname: string): boolean {
   );
 }
 
+const PG_SSL_QUERY_PARAMS = new Set([
+  'ssl',
+  'sslmode',
+  'sslrootcert',
+  'sslcert',
+  'sslkey',
+  'uselibpqcompat',
+]);
+
+/**
+ * Strips SSL query parameters from the URI passed to `pg.Pool({ connectionString, ssl })`.
+ * In `pg` v8+ (`pg-connection-string`), `parse(connectionString)` overwrites `config.ssl`
+ * whenever `sslmode`/`ssl`/`sslrootcert` is present in the URI, silently discarding `ca`
+ * or explicit `rejectUnauthorized` settings.
+ */
+export function stripConnectionStringSslParams(rawUri: string): string {
+  const hashIdx = rawUri.indexOf('#');
+  const fragment = hashIdx >= 0 ? rawUri.slice(hashIdx) : '';
+  const withoutHash = hashIdx >= 0 ? rawUri.slice(0, hashIdx) : rawUri;
+  const queryIdx = withoutHash.indexOf('?');
+  if (queryIdx < 0) return rawUri;
+
+  const base = withoutHash.slice(0, queryIdx);
+  const query = withoutHash.slice(queryIdx + 1);
+  if (!query) return `${base}${fragment}`;
+
+  const kept: string[] = [];
+  for (const part of query.split('&')) {
+    if (!part) continue;
+    const eqIdx = part.indexOf('=');
+    const rawKey = eqIdx >= 0 ? part.slice(0, eqIdx) : part;
+    let decodedKey = rawKey;
+    try {
+      decodedKey = decodeURIComponent(rawKey);
+    } catch {
+      // Keep original key if malformed percent-encoding
+    }
+    if (!PG_SSL_QUERY_PARAMS.has(decodedKey.trim().toLowerCase())) {
+      kept.push(part);
+    }
+  }
+
+  return kept.length > 0 ? `${base}?${kept.join('&')}${fragment}` : `${base}${fragment}`;
+}
+
+function normalizePemCertificate(raw: string): string {
+  let trimmed = raw.trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    trimmed = trimmed.slice(1, -1).trim();
+  }
+  return trimmed.replace(/\\n/g, '\n').replace(/\r\n/g, '\n');
+}
+
+function resolvePostgresSslCa(
+  parsed: ReturnType<typeof parsePostgresConnectionUri>,
+  env: NodeJS.ProcessEnv
+): string | undefined {
+  if (env?.DATABASE_SSL_CA && String(env.DATABASE_SSL_CA).trim()) {
+    return normalizePemCertificate(String(env.DATABASE_SSL_CA));
+  }
+  const caPath = (
+    env?.DATABASE_SSL_CA_PATH ||
+    env?.PGSSLROOTCERT ||
+    parsed.searchParams.get('sslrootcert') ||
+    ''
+  ).trim();
+  if (caPath && caPath.toLowerCase() !== 'system') {
+    if (!fs.existsSync(caPath)) {
+      throw new Error(
+        `SSL CA certificate file not found at "${caPath}". Check DATABASE_SSL_CA_PATH, PGSSLROOTCERT, or sslrootcert.`
+      );
+    }
+    return normalizePemCertificate(fs.readFileSync(caPath, 'utf8'));
+  }
+  return undefined;
+}
+
 export function resolvePostgresSslConfig(
   connectionString: string,
   env: NodeJS.ProcessEnv = process.env
@@ -77,7 +157,7 @@ export function resolvePostgresSslConfig(
   const isLocal = isLoopbackOrSocketPgHost(host);
   const sslMode = (parsed.searchParams.get('sslmode') || env?.PGSSLMODE || '').trim().toLowerCase();
   const envSsl = String(env?.DATABASE_SSL || '').trim().toLowerCase();
-  const ca = env?.DATABASE_SSL_CA ? String(env.DATABASE_SSL_CA).replace(/\\n/g, '\n') : undefined;
+  const ca = resolvePostgresSslCa(parsed, env);
 
   if (!isLocal) {
     if (sslMode === 'disable' || sslMode === 'allow' || envSsl === 'false') {
@@ -85,11 +165,14 @@ export function resolvePostgresSslConfig(
         `Security error: TLS/SSL cannot be disabled for non-local PostgreSQL host "${host}" (${redactPostgresUri(connectionString)}).`
       );
     }
-    if (
-      envSsl === 'no-verify' ||
-      String(env?.DATABASE_SSL_REJECT_UNAUTHORIZED || '').trim().toLowerCase() === 'false' ||
-      sslMode === 'no-verify'
-    ) {
+    const explicitVerify = sslMode === 'verify-ca' || sslMode === 'verify-full';
+    const explicitNoVerify =
+      !explicitVerify &&
+      (envSsl === 'no-verify' ||
+        String(env?.DATABASE_SSL_REJECT_UNAUTHORIZED || '').trim().toLowerCase() === 'false' ||
+        sslMode === 'no-verify');
+
+    if (explicitNoVerify) {
       return ca ? { rejectUnauthorized: false, ca } : { rejectUnauthorized: false };
     }
     return ca ? { rejectUnauthorized: true, ca } : { rejectUnauthorized: true };
@@ -209,7 +292,7 @@ export async function createPostgresFocusDatabase<TState>(params: {
   const ssl = resolvePostgresSslConfig(trimmedUri, env);
 
   const poolConfig: pg.PoolConfig = {
-    connectionString: trimmedUri,
+    connectionString: stripConnectionStringSslParams(trimmedUri),
     max: Math.max(2, Math.min(20, Number(env.DATABASE_POOL_MAX) || 10)),
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: Math.max(3_000, Number(env.DATABASE_CONNECT_TIMEOUT_MS) || 10_000),
@@ -403,7 +486,11 @@ export async function createPostgresFocusDatabase<TState>(params: {
   } catch (err) {
     await pool.end().catch(() => undefined);
     const msg = err instanceof Error ? redactPostgresUri(err.message) : 'Failed to initialize PostgreSQL store.';
-    throw new Error(`PostgreSQL initialization error: ${msg}`);
+    const isSelfSignedError = /self[- ]signed certificate|SELF_SIGNED_CERT_IN_CHAIN/i.test(msg);
+    const hint = isSelfSignedError
+      ? ' Configure DATABASE_SSL_CA or DATABASE_SSL_CA_PATH with your provider CA certificate, or for Render Managed Postgres (which does not publish a downloadable root CA certificate) set DATABASE_SSL_REJECT_UNAUTHORIZED=false.'
+      : '';
+    throw new Error(`PostgreSQL initialization error: ${msg}${hint}`);
   }
 
   const persistSnapshotToPg = async (snapshot: TState): Promise<number> => {
