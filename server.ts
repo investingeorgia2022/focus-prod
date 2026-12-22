@@ -28,7 +28,10 @@ import {
   type PaymentProviderId,
 } from './src/server/paymentGateway.ts';
 import {
-  createPostgresFocusDatabase,
+  createRelationalPostgresFocusDatabase,
+  type RelationalPostgresFocusDatabase,
+} from './src/server/pg/pgRelationalFocusStore.ts';
+import {
   redactPostgresUri,
   type PostgresJsonDatabase,
 } from './src/server/pgPersistentStore.ts';
@@ -106,10 +109,20 @@ export interface FocusAppOptions {
   }) => Promise<EmailDeliveryResult>;
 }
 
+type AnyPostgresStore =
+  | RelationalPostgresFocusDatabase
+  | PostgresJsonDatabase<FocusDatabaseSchema>;
+
 function isPostgresStore(
-  db: JsonFileDatabase<FocusDatabaseSchema> | PostgresJsonDatabase<FocusDatabaseSchema>
-): db is PostgresJsonDatabase<FocusDatabaseSchema> {
+  db: JsonFileDatabase<FocusDatabaseSchema> | AnyPostgresStore
+): db is AnyPostgresStore {
   return 'engine' in db && db.engine === 'postgresql';
+}
+
+function isRelationalPostgresStore(
+  db: JsonFileDatabase<FocusDatabaseSchema> | AnyPostgresStore
+): db is RelationalPostgresFocusDatabase {
+  return isPostgresStore(db) && 'mode' in db && db.mode === 'relational';
 }
 
 export function createFocusApp(
@@ -125,13 +138,15 @@ export function createFocusApp(
 }
 
 export function createFocusAppWithStore(
-  db: JsonFileDatabase<FocusDatabaseSchema> | PostgresJsonDatabase<FocusDatabaseSchema>,
+  db: JsonFileDatabase<FocusDatabaseSchema> | AnyPostgresStore,
   options?: FocusAppOptions
 ) {
   assertAuthConfiguration();
 
   const trustProxyHops = resolveTrustProxyHops();
   const pgDb = isPostgresStore(db) ? db : null;
+  const pgRelDb = isRelationalPostgresStore(db) ? db : null;
+  const pgAuthRepo = pgRelDb ? pgRelDb.getAuthRepository() : null;
   const service = new FocusBackendService(db, { emailDispatcher: options?.emailDispatcher });
   const bonusService = new BonusBackendService(db);
   const competitiveGoalService = new CompetitiveGoalBackendService(db);
@@ -391,12 +406,34 @@ export function createFocusAppWithStore(
     return readCookieValue(req, SESSION_COOKIE_NAME);
   };
 
-  const requireAuth = (req: AuthedRequest, res: Response, next: NextFunction) => {
+  const requireAuth = async (req: AuthedRequest, res: Response, next: NextFunction) => {
     const token = extractRequestToken(req);
     if (!token) {
       res.status(401).json({ error: 'AUTH_REQUIRED', message: 'Authorization Bearer token required.' });
       return;
     }
+
+    if (pgRelDb) {
+      try {
+        const sessionCtx = await pgRelDb.hydrateRequestSession(token);
+        req.auth = {
+          sid: sessionCtx.sessionHash,
+          userId: sessionCtx.userId,
+          orgId: sessionCtx.organizationId,
+          role: sessionCtx.role,
+        };
+        const allowBillingRecovery =
+          req.path.startsWith('/api/business/subscription') || req.path === '/api/workspace';
+        service.assertSessionPermitted(sessionCtx.userId, sessionCtx.sessionHash, {
+          allowBillingRecovery,
+        });
+        next();
+      } catch (err) {
+        next(err);
+      }
+      return;
+    }
+
     const payload = verifyAuthToken(token);
     if (!payload) {
       res.status(401).json({ error: 'INVALID_TOKEN', message: 'Session expired or invalid token.' });
@@ -440,6 +477,8 @@ export function createFocusAppWithStore(
             storage: {
               engine: 'postgresql',
               mode: pgHealth.mode,
+              jsonbRuntimeDecommissioned: pgRelDb?.jsonbRuntimeDecommissioned ?? false,
+              migrationVersion: pgHealth.migrationVersion,
               latencyMs: pgHealth.latencyMs,
             },
           });
@@ -454,6 +493,7 @@ export function createFocusAppWithStore(
           storage: {
             engine: 'postgresql',
             mode: pgHealth.mode,
+            jsonbRuntimeDecommissioned: pgRelDb?.jsonbRuntimeDecommissioned ?? false,
             latencyMs: pgHealth.latencyMs,
             migrationVersion: pgHealth.migrationVersion,
             revision: db.getRevision(),
@@ -500,14 +540,22 @@ export function createFocusAppWithStore(
     }
   });
 
-  app.get('/api/bootstrap/public', (req: Request, res: Response) => {
-    const subdomainOrOrgSlug =
-      typeof req.query.subdomain === 'string'
-        ? req.query.subdomain
-        : typeof req.query.org === 'string'
-        ? req.query.org
-        : undefined;
-    res.json(service.getPublicBootstrap(subdomainOrOrgSlug));
+  app.get('/api/bootstrap/public', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const subdomainOrOrgSlug =
+        typeof req.query.subdomain === 'string'
+          ? req.query.subdomain
+          : typeof req.query.org === 'string'
+          ? req.query.org
+          : undefined;
+      if (pgAuthRepo) {
+        res.json(await pgAuthRepo.getPublicBootstrap(subdomainOrOrgSlug));
+        return;
+      }
+      res.json(service.getPublicBootstrap(subdomainOrOrgSlug));
+    } catch (err) {
+      next(err);
+    }
   });
 
   // Authentication Routes
@@ -515,6 +563,35 @@ export function createFocusAppWithStore(
     const token = extractRequestToken(req);
     if (!token) {
       res.json({ session: null });
+      return;
+    }
+    if (pgRelDb && pgAuthRepo) {
+      try {
+        const sessionCtx = await pgRelDb.hydrateRequestSession(token);
+        const restored = await pgAuthRepo.restoreAndRenewSession(
+          sessionCtx.userId,
+          sessionCtx.sessionHash,
+          token
+        );
+        if (restored.renewed) {
+          setSessionCookie(req, res, restored.token, {
+            rememberMe: restored.rememberMe,
+            maxAgeSeconds: restored.cookieMaxAgeSeconds,
+          });
+        }
+        res.json({
+          session: {
+            token: restored.token,
+            workspace: restored.workspace,
+            rememberMe: restored.rememberMe,
+            expiresAt: restored.expiresAt,
+          },
+        });
+      } catch (err) {
+        clearSessionCookie(req, res);
+        const expiredReason = err instanceof ApiHttpError ? err.code : 'SESSION_EXPIRED';
+        res.json({ session: null, expiredReason });
+      }
       return;
     }
     const payload = verifyAuthToken(token);
@@ -550,9 +627,13 @@ export function createFocusAppWithStore(
     try {
       const token = extractRequestToken(req);
       if (token) {
-        const payload = verifyAuthToken(token);
-        if (payload) {
-          await service.logoutSession(payload.sid, payload.userId);
+        if (pgAuthRepo) {
+          await pgAuthRepo.logoutSession(token);
+        } else {
+          const payload = verifyAuthToken(token);
+          if (payload) {
+            await service.logoutSession(payload.sid, payload.userId);
+          }
         }
       }
       clearSessionCookie(req, res);
@@ -564,7 +645,10 @@ export function createFocusAppWithStore(
 
   app.post('/api/auth/logout-all', requireAuth, async (req: AuthedRequest, res: Response, next: NextFunction) => {
     try {
-      const result = await service.logoutAllSessions(req.auth!.userId);
+      const token = extractRequestToken(req);
+      const result = pgAuthRepo && token
+        ? await pgAuthRepo.logoutAllSessions(token)
+        : await service.logoutAllSessions(req.auth!.userId);
       clearSessionCookie(req, res);
       res.json({ ok: true, ...result });
     } catch (err) {
@@ -574,12 +658,15 @@ export function createFocusAppWithStore(
 
   app.post('/api/auth/bootstrap-admin', authRateLimiter, async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const result = await service.bootstrapInitialAdmin({
+      const input = {
         organizationName: String(req.body?.organizationName ?? ''),
         displayName: String(req.body?.displayName ?? ''),
         email: String(req.body?.email ?? ''),
         password: String(req.body?.password ?? ''),
-      });
+      };
+      const result = pgAuthRepo
+        ? await pgAuthRepo.bootstrapInitialAdmin(input)
+        : await service.bootstrapInitialAdmin(input);
       setSessionCookie(req, res, result.token);
       res.status(201).json(result);
     } catch (err) {
@@ -589,16 +676,17 @@ export function createFocusAppWithStore(
 
   app.post('/api/auth/login', authRateLimiter, async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const result = await service.login(
-        String(req.body?.email ?? ''),
-        String(req.body?.password ?? ''),
-        {
-          totpCode: typeof req.body?.totpCode === 'string' ? req.body.totpCode : undefined,
-          recoveryCode:
-            typeof req.body?.recoveryCode === 'string' ? req.body.recoveryCode : undefined,
-          rememberMe: Boolean(req.body?.rememberMe),
-        }
-      );
+      const email = String(req.body?.email ?? '');
+      const password = String(req.body?.password ?? '');
+      const opts = {
+        totpCode: typeof req.body?.totpCode === 'string' ? req.body.totpCode : undefined,
+        recoveryCode:
+          typeof req.body?.recoveryCode === 'string' ? req.body.recoveryCode : undefined,
+        rememberMe: Boolean(req.body?.rememberMe),
+      };
+      const result = pgAuthRepo
+        ? await pgAuthRepo.login(email, password, opts)
+        : await service.login(email, password, opts);
       setSessionCookie(req, res, result.token, {
         rememberMe: result.rememberMe,
         maxAgeSeconds: result.cookieMaxAgeSeconds,
@@ -617,7 +705,10 @@ export function createFocusAppWithStore(
   // RFC 6238 TOTP MFA Enrollment & Management
   app.post('/api/auth/mfa/setup', requireAuth, authRateLimiter, async (req: AuthedRequest, res: Response, next: NextFunction) => {
     try {
-      const result = await service.beginMfaSetup(req.auth!.userId);
+      const token = extractRequestToken(req);
+      const result = pgAuthRepo && token
+        ? await pgAuthRepo.beginMfaSetup(token)
+        : await service.beginMfaSetup(req.auth!.userId);
       res.json(result);
     } catch (err) {
       next(err);
@@ -626,11 +717,11 @@ export function createFocusAppWithStore(
 
   app.post('/api/auth/mfa/confirm', requireAuth, authRateLimiter, async (req: AuthedRequest, res: Response, next: NextFunction) => {
     try {
-      const result = await service.confirmMfaSetup(
-        req.auth!.userId,
-        req.auth!.sid,
-        String(req.body?.totpCode ?? '')
-      );
+      const token = extractRequestToken(req);
+      const totpCode = String(req.body?.totpCode ?? '');
+      const result = pgAuthRepo && token
+        ? await pgAuthRepo.confirmMfaSetup(token, totpCode)
+        : await service.confirmMfaSetup(req.auth!.userId, req.auth!.sid, totpCode);
       res.json(result);
     } catch (err) {
       next(err);
@@ -639,11 +730,12 @@ export function createFocusAppWithStore(
 
   app.post('/api/auth/mfa/disable', requireAuth, authRateLimiter, async (req: AuthedRequest, res: Response, next: NextFunction) => {
     try {
-      const result = await service.disableMfa(
-        req.auth!.userId,
-        String(req.body?.password ?? ''),
-        String(req.body?.code ?? req.body?.totpCode ?? '')
-      );
+      const token = extractRequestToken(req);
+      const password = String(req.body?.password ?? '');
+      const code = String(req.body?.code ?? req.body?.totpCode ?? '');
+      const result = pgAuthRepo && token
+        ? await pgAuthRepo.disableMfa(token, password, code)
+        : await service.disableMfa(req.auth!.userId, password, code);
       res.json(result);
     } catch (err) {
       next(err);
@@ -653,7 +745,10 @@ export function createFocusAppWithStore(
   // Email Verification Lifecycle
   app.post('/api/auth/email-verification/request', requireAuth, recoveryRateLimiter, async (req: AuthedRequest, res: Response, next: NextFunction) => {
     try {
-      const result = await service.requestEmailVerification(req.auth!.userId);
+      const token = extractRequestToken(req);
+      const result = pgAuthRepo && token
+        ? await pgAuthRepo.requestEmailVerification(token)
+        : await service.requestEmailVerification(req.auth!.userId);
       res.json(result);
     } catch (err) {
       next(err);
@@ -662,7 +757,10 @@ export function createFocusAppWithStore(
 
   app.post('/api/auth/email-verification/verify', recoveryRateLimiter, async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const result = await service.verifyEmailToken(String(req.body?.token ?? ''));
+      const verifyToken = String(req.body?.token ?? '');
+      const result = pgAuthRepo
+        ? await pgAuthRepo.verifyEmailToken(verifyToken)
+        : await service.verifyEmailToken(verifyToken);
       res.json(result);
     } catch (err) {
       next(err);
@@ -724,15 +822,18 @@ export function createFocusAppWithStore(
 
   app.post('/api/auth/register', authRateLimiter, async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const result = await service.register({
+      const input = {
         displayName: String(req.body?.displayName ?? ''),
         email: String(req.body?.email ?? ''),
         password: String(req.body?.password ?? ''),
-        domain: req.body?.domain === 'school' ? 'school' : 'work',
+        domain: (req.body?.domain === 'school' ? 'school' : 'work') as 'school' | 'work',
         role: req.body?.role ?? 'work:employee',
         organizationId:
           typeof req.body?.organizationId === 'string' ? req.body.organizationId : undefined,
-      });
+      };
+      const result = pgAuthRepo
+        ? await pgAuthRepo.register(input)
+        : await service.register(input);
       setSessionCookie(req, res, result.token);
       res.status(201).json(result);
     } catch (err) {
@@ -740,10 +841,10 @@ export function createFocusAppWithStore(
     }
   });
 
-  app.get('/api/auth/invitations/preview', inviteRateLimiter, (req: Request, res: Response, next: NextFunction) => {
+  app.get('/api/auth/invitations/preview', inviteRateLimiter, async (req: Request, res: Response, next: NextFunction) => {
     try {
       const token = String(req.query.token ?? '');
-      res.json(service.previewInvitation(token));
+      res.json(pgAuthRepo ? await pgAuthRepo.previewInvitation(token) : service.previewInvitation(token));
     } catch (err) {
       next(err);
     }
@@ -751,10 +852,11 @@ export function createFocusAppWithStore(
 
   app.post('/api/auth/invitations/accept', inviteRateLimiter, async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const result = await service.acceptInvitation(
-        String(req.body?.token ?? ''),
-        String(req.body?.password ?? '')
-      );
+      const token = String(req.body?.token ?? '');
+      const password = String(req.body?.password ?? '');
+      const result = pgAuthRepo
+        ? await pgAuthRepo.acceptInvitation(token, password)
+        : await service.acceptInvitation(token, password);
       setSessionCookie(req, res, result.token);
       res.json(result);
     } catch (err) {
@@ -764,7 +866,10 @@ export function createFocusAppWithStore(
 
   app.post('/api/auth/forgot-password', recoveryRateLimiter, async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const result = await service.requestPasswordReset(String(req.body?.email ?? ''));
+      const email = String(req.body?.email ?? '');
+      const result = pgAuthRepo
+        ? await pgAuthRepo.requestPasswordReset(email)
+        : await service.requestPasswordReset(email);
       res.json(result);
     } catch (err) {
       next(err);
@@ -773,11 +878,12 @@ export function createFocusAppWithStore(
 
   app.post('/api/auth/reset-password', recoveryRateLimiter, async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const result = await service.resetPassword(
-        String(req.body?.email ?? ''),
-        String(req.body?.recoveryCode ?? ''),
-        String(req.body?.newPassword ?? '')
-      );
+      const email = String(req.body?.email ?? '');
+      const recoveryCode = String(req.body?.recoveryCode ?? '');
+      const newPassword = String(req.body?.newPassword ?? '');
+      const result = pgAuthRepo
+        ? await pgAuthRepo.resetPassword(email, recoveryCode, newPassword)
+        : await service.resetPassword(email, recoveryCode, newPassword);
       clearSessionCookie(req, res);
       res.json(result);
     } catch (err) {
@@ -787,7 +893,9 @@ export function createFocusAppWithStore(
 
   app.post('/api/auth/register-business', authRateLimiter, async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const result = await service.registerBusinessOwner(req.body ?? {});
+      const result = pgAuthRepo
+        ? await pgAuthRepo.registerBusinessOwner(req.body ?? {})
+        : await service.registerBusinessOwner(req.body ?? {});
       setSessionCookie(req, res, result.token);
       res.status(201).json(result);
     } catch (err) {
@@ -797,7 +905,9 @@ export function createFocusAppWithStore(
 
   app.post('/api/auth/start-trial', authRateLimiter, async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const result = await service.startFreeTrial(req.body ?? {});
+      const result = pgAuthRepo
+        ? await pgAuthRepo.startFreeTrial(req.body ?? {})
+        : await service.startFreeTrial(req.body ?? {});
       setSessionCookie(req, res, result.token);
       res.status(201).json(result);
     } catch (err) {
@@ -805,10 +915,14 @@ export function createFocusAppWithStore(
     }
   });
 
-  app.get('/api/auth/business-invitations/preview', inviteRateLimiter, (req: Request, res: Response, next: NextFunction) => {
+  app.get('/api/auth/business-invitations/preview', inviteRateLimiter, async (req: Request, res: Response, next: NextFunction) => {
     try {
       const codeOrToken = String(req.query.code ?? req.query.token ?? '');
-      res.json(service.previewBusinessOnboardingInvite(codeOrToken));
+      res.json(
+        pgAuthRepo
+          ? await pgAuthRepo.previewBusinessOnboardingInvite(codeOrToken)
+          : service.previewBusinessOnboardingInvite(codeOrToken)
+      );
     } catch (err) {
       next(err);
     }
@@ -816,7 +930,9 @@ export function createFocusAppWithStore(
 
   app.post('/api/auth/register-with-business-invite', inviteRateLimiter, async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const result = await service.registerWithBusinessInvite(req.body ?? {});
+      const result = pgAuthRepo
+        ? await pgAuthRepo.registerWithBusinessInvite(req.body ?? {})
+        : await service.registerWithBusinessInvite(req.body ?? {});
       setSessionCookie(req, res, result.token);
       res.status(201).json(result);
     } catch (err) {
@@ -824,10 +940,12 @@ export function createFocusAppWithStore(
     }
   });
 
-  app.get('/api/auth/access-codes/preview', inviteRateLimiter, (req: Request, res: Response, next: NextFunction) => {
+  app.get('/api/auth/access-codes/preview', inviteRateLimiter, async (req: Request, res: Response, next: NextFunction) => {
     try {
       const code = String(req.query.code ?? '');
-      res.json(service.previewOrgAccessCode(code));
+      res.json(
+        pgAuthRepo ? await pgAuthRepo.previewOrgAccessCode(code) : service.previewOrgAccessCode(code)
+      );
     } catch (err) {
       next(err);
     }
@@ -835,7 +953,9 @@ export function createFocusAppWithStore(
 
   app.post('/api/auth/register-with-access-code', inviteRateLimiter, async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const result = await service.registerWithOrgAccessCode(req.body ?? {});
+      const result = pgAuthRepo
+        ? await pgAuthRepo.registerWithOrgAccessCode(req.body ?? {})
+        : await service.registerWithOrgAccessCode(req.body ?? {});
       setSessionCookie(req, res, result.token);
       res.status(201).json(result);
     } catch (err) {
@@ -2862,37 +2982,44 @@ async function startServer() {
     );
   }
 
-  let db: JsonFileDatabase<FocusDatabaseSchema> | PostgresJsonDatabase<FocusDatabaseSchema>;
-  let pgDb: PostgresJsonDatabase<FocusDatabaseSchema> | null = null;
+  let db: JsonFileDatabase<FocusDatabaseSchema> | RelationalPostgresFocusDatabase;
+  let pgDb: RelationalPostgresFocusDatabase | null = null;
 
   if (databaseUrl && process.env.FORCE_JSON_FILE_STORAGE !== 'true') {
     try {
-      pgDb = await createPostgresFocusDatabase({
+      pgDb = await createRelationalPostgresFocusDatabase({
         connectionString: databaseUrl,
-        createInitialState: createInitialFocusDatabase,
+        requireDecommissionedJsonb: isProd,
       });
+      await pgDb.getAuthRepository().syncRootPlatformOwner().catch((syncErr) => {
+        structuredLog('warn', 'root_owner_sync_skipped', {
+          error: syncErr instanceof Error ? redactPostgresUri(syncErr.message) : 'Root sync skipped.',
+        });
+      });
+      await pgDb.refreshPublicBaseline();
       db = pgDb;
     } catch (err) {
-      if (isProd && !allowJsonInProd) {
+      if (isProd) {
         throw err;
       }
       console.warn(
-        '[AI Studio] PostgreSQL unavailable — falling back to JSON file storage:',
+        '[AI Studio] PostgreSQL relational store unavailable — falling back to local dev JSON file storage:',
         err instanceof Error ? redactPostgresUri(err.message) : err
       );
       const dbPath = path.resolve(process.cwd(), 'data', 'focus-rewards-db.json');
       db = createJsonFileDatabase(dbPath, createInitialFocusDatabase);
     }
   } else {
+    if (isProd && !allowJsonInProd) {
+      throw new Error(
+        'Fatal production configuration error: relational PostgreSQL DATABASE_URL is required when NODE_ENV=production.'
+      );
+    }
     const dbPath = path.resolve(process.cwd(), 'data', 'focus-rewards-db.json');
     db = createJsonFileDatabase(dbPath, createInitialFocusDatabase);
   }
 
   const app = createFocusAppWithStore(db);
-  if (pgDb) {
-    // Persist initial Root Owner / platform settings / plan catalog before accepting traffic
-    await pgDb.flush();
-  }
 
   const server = http.createServer(app);
 
@@ -2958,10 +3085,12 @@ async function startServer() {
   const maintenanceJob = startMaintenanceJobs({
     intervalMs: 15 * 60 * 1000,
     onTick: async () => {
-      const summary = await service.runMaintenanceSweep();
       if (pgDb) {
-        await pgDb.flush();
+        const cleanup = await pgDb.getContext().runMaintenanceCleanup(7);
+        structuredLog('info', 'pg_maintenance_cleanup_completed', cleanup as unknown as Record<string, unknown>);
+        return;
       }
+      const summary = await service.runMaintenanceSweep();
       structuredLog('info', 'maintenance_sweep_completed', summary);
     },
   });

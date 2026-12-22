@@ -14,12 +14,17 @@ import type {
   BonusBudgetRecord,
   BonusCycleRecord,
   BonusDistributionRecord,
-  BonusGoalRecord,
   BonusRecommendationRecord,
   BonusSettingsRecord,
+  BusinessRoiAssumptionsRecord,
   ChallengeRecord,
   ClassTimetableRecord,
   CoinLedgerRecord,
+  CompetitiveGoalAssignmentRecord,
+  CompetitiveGoalPausePeriodRecord,
+  CompetitiveGoalRecord,
+  CompetitiveGoalRewardAwardRecord,
+  CompetitiveGoalSubmissionRecord,
   DepartmentBudgetAllocationRecord,
   EnterpriseSlaConfigRecord,
   EntitlementViolationRecord,
@@ -29,13 +34,17 @@ import type {
   GoalRecord,
   InvitationRecord,
   LiveLessonSessionRecord,
+  NotificationPreferenceRecord,
   NotificationRecord,
   OrgAccessCodeRecord,
+  PerformanceGoalRecord,
+  PerformanceTargetRecord,
   PlatformSettingsRecord,
   RedemptionRecord,
   RewardCategoryRecord,
   RewardStoreItemRecord,
   SchoolGpsEventRecord,
+  SmartNotificationRecord,
   StructureUnitRecord,
   TaskRecord,
   UserAccountRecord,
@@ -56,7 +65,13 @@ import {
   rowToBonusRecommendation,
   rowToBonusSettings,
   rowToBusinessOnboardingInvite,
+  rowToBusinessRoiAssumptions,
   rowToChallenge,
+  rowToCompetitiveGoal,
+  rowToCompetitiveGoalAssignment,
+  rowToCompetitiveGoalPausePeriod,
+  rowToCompetitiveGoalRewardAward,
+  rowToCompetitiveGoalSubmission,
   rowToDepartmentBudget,
   rowToEnterpriseSla,
   rowToEntitlementViolation,
@@ -67,14 +82,17 @@ import {
   rowToLedgerEntry,
   rowToLiveLesson,
   rowToNotification,
+  rowToNotificationPreference,
   rowToOrgAccessCode,
   rowToOrganization,
+  rowToPerformanceTarget,
   rowToPlatformPlan,
   rowToPlatformSettings,
   rowToRedemption,
   rowToRewardCategory,
   rowToSchoolGpsEvent,
   rowToSeatPurchase,
+  rowToSmartNotification,
   rowToStoreItem,
   rowToStructure,
   rowToSubscription,
@@ -265,6 +283,18 @@ export const AUTHENTICATED_AUDIT_ACTIONS = new Set<string>([
   'AUTH_MFA_ENABLED',
   'AUTH_MFA_DISABLED',
   'AUTH_PASSWORD_CHANGED',
+  // Migration 017: Competitive Goals
+  'COMPETITIVE_GOAL_CREATED',
+  'COMPETITIVE_GOAL_STARTED',
+  'COMPETITIVE_GOAL_SUBMITTED',
+  'COMPETITIVE_GOAL_REVIEWED',
+  'COMPETITIVE_GOAL_REWARD_ISSUED',
+  // Migration 018: ROI, Smart Notifications & Forecast
+  'ROI_ASSUMPTIONS_UPDATED',
+  'ROI_REPORT_EXPORTED',
+  'SMART_NOTIFICATION_DISPATCHED',
+  'NOTIFICATION_PREFERENCES_UPDATED',
+  'FORECAST_TARGET_UPDATED',
 ]);
 
 export function emptyFocusDb(platformSettings: PlatformSettingsRecord): FocusDatabaseSchema {
@@ -294,14 +324,14 @@ export function emptyFocusDb(platformSettings: PlatformSettingsRecord): FocusDat
     subscriptionHistory: [],
     platformSettings,
     platformPlans: [],
-    departmentBudgetAllocations: [],
+    departmentBudgets: [],
     enterpriseSlaConfigs: [],
     approvalWorkflowConfigs: [],
     temporaryEntitlementGrants: [],
     additionalSeatPurchases: [],
     entitlementViolations: [],
-    paymentWebhookEvents: [],
-    classTimetables: [],
+    processedWebhookEvents: [],
+    timetables: [],
     liveLessonSessions: [],
     schoolGpsEvents: [],
     auditLogs: [],
@@ -316,6 +346,15 @@ export function emptyFocusDb(platformSettings: PlatformSettingsRecord): FocusDat
     bonusApprovals: [],
     bonusDistributions: [],
     bonusAuditEvents: [],
+    competitiveGoals: [],
+    competitiveGoalAssignments: [],
+    competitiveGoalPausePeriods: [],
+    competitiveGoalSubmissions: [],
+    competitiveGoalRewardAwards: [],
+    businessRoiAssumptions: [],
+    notificationPreferences: [],
+    smartNotifications: [],
+    performanceTargets: [],
   };
 }
 
@@ -500,10 +539,10 @@ export async function hydrateTenantDb(
   db.notifications = notifsRes.rows.map(rowToNotification);
   db.invitations = invitesRes.rows.map(rowToInvitation);
   db.orgAccessCodes = accessCodesRes.rows.map(rowToOrgAccessCode);
-  db.departmentBudgetAllocations = deptBudgetsRes.rows.map(rowToDepartmentBudget);
+  db.departmentBudgets = deptBudgetsRes.rows.map(rowToDepartmentBudget);
   db.enterpriseSlaConfigs = slaRes.rows.map(rowToEnterpriseSla);
   db.approvalWorkflowConfigs = wfRes.rows.map(rowToApprovalWorkflow);
-  db.classTimetables = timetablesRes.rows.map(rowToTimetable);
+  db.timetables = timetablesRes.rows.map(rowToTimetable);
   db.liveLessonSessions = lessonsRes.rows.map(rowToLiveLesson);
   db.schoolGpsEvents = gpsRes.rows.map(rowToSchoolGpsEvent);
   db.subscriptions = subsRes.rows.map(rowToSubscription);
@@ -513,6 +552,64 @@ export async function hydrateTenantDb(
   db.temporaryEntitlementGrants = grantsRes.rows.map(rowToTemporaryGrant);
   db.entitlementViolations = violationsRes.rows.map(rowToEntitlementViolation);
   db.additionalSeatPurchases = seatPurchasesRes.rows.map(rowToSeatPurchase);
+
+  // Migrations 017 & 018 relational hydration
+  const [
+    compGoalsRes,
+    compAssignsRes,
+    compPausesRes,
+    compSubsRes,
+    compAwardsRes,
+    roiAssumpRes,
+    notifPrefsRes,
+    smartNotifsRes,
+    perfTargetsRes,
+  ] = await Promise.all([
+    client.query(
+      'SELECT * FROM public.competitive_goals WHERE organization_id = $1 ORDER BY created_at DESC',
+      [organizationId]
+    ),
+    client.query(
+      'SELECT * FROM public.competitive_goal_assignments WHERE organization_id = $1 ORDER BY created_at ASC',
+      [organizationId]
+    ),
+    client.query(
+      'SELECT * FROM public.competitive_goal_pause_periods WHERE organization_id = $1 ORDER BY paused_at ASC',
+      [organizationId]
+    ),
+    client.query(
+      'SELECT * FROM public.competitive_goal_submissions WHERE organization_id = $1 ORDER BY submitted_at ASC',
+      [organizationId]
+    ),
+    client.query(
+      'SELECT * FROM public.competitive_goal_reward_awards WHERE organization_id = $1 ORDER BY awarded_at ASC',
+      [organizationId]
+    ),
+    client.query('SELECT * FROM public.business_roi_assumptions WHERE organization_id = $1', [
+      organizationId,
+    ]),
+    client.query('SELECT * FROM public.notification_preferences WHERE organization_id = $1', [
+      organizationId,
+    ]),
+    client.query(
+      'SELECT * FROM public.smart_notifications WHERE organization_id = $1 ORDER BY created_at DESC LIMIT 1000',
+      [organizationId]
+    ),
+    client.query(
+      'SELECT * FROM public.performance_targets WHERE organization_id = $1 ORDER BY period_key DESC',
+      [organizationId]
+    ),
+  ]);
+
+  db.competitiveGoals = compGoalsRes.rows.map(rowToCompetitiveGoal);
+  db.competitiveGoalAssignments = compAssignsRes.rows.map(rowToCompetitiveGoalAssignment);
+  db.competitiveGoalPausePeriods = compPausesRes.rows.map(rowToCompetitiveGoalPausePeriod);
+  db.competitiveGoalSubmissions = compSubsRes.rows.map(rowToCompetitiveGoalSubmission);
+  db.competitiveGoalRewardAwards = compAwardsRes.rows.map(rowToCompetitiveGoalRewardAward);
+  db.businessRoiAssumptions = roiAssumpRes.rows.map(rowToBusinessRoiAssumptions);
+  db.notificationPreferences = notifPrefsRes.rows.map(rowToNotificationPreference);
+  db.smartNotifications = smartNotifsRes.rows.map(rowToSmartNotification);
+  db.performanceTargets = perfTargetsRes.rows.map(rowToPerformanceTarget);
 
   if (options.includeAuditLogs) {
     const limit = Math.max(10, Math.min(1000, options.auditLimit ?? 300));
@@ -805,14 +902,14 @@ async function upsertUserRow(client: PgClientLike, u: UserAccountRecord): Promis
       Math.max(0, Math.round(u.lifetimeCoinsEarned ?? 0)),
       Math.max(0, Math.round(u.streakDays ?? 0)),
       u.structureId ?? null,
-      JSON.stringify(u.structureIds ?? (u.structureId ? [u.structureId] : [])),
+      JSON.stringify(u.structureId ? [u.structureId] : []),
       u.adminPermissions ? JSON.stringify(u.adminPermissions) : null,
       u.customPermissions ? JSON.stringify(u.customPermissions) : null,
       JSON.stringify(u.preferences ?? {}),
       u.phoneNumber ?? null,
-      u.invitedById ?? null,
+      null,
       u.invitedAt ?? null,
-      u.lastLoginAt ?? null,
+      null,
       Math.max(0, Math.round(u.todayFocusedMinutes ?? 0)),
       Math.max(0, Math.round(u.weeklyFocusedMinutes ?? 0)),
       Math.max(0, Math.round(u.monthlyFocusedMinutes ?? 0)),
@@ -867,9 +964,9 @@ async function upsertStructureRow(client: PgClientLike, s: StructureUnitRecord):
 
 async function upsertFocusSessionRow(client: PgClientLike, s: FocusSessionRecord): Promise<void> {
   const metadata = {
-    expectedEndAt: s.expectedEndAt,
-    pausedAt: s.pausedAt ?? null,
-    breaksTaken: s.breaksTaken ?? 0,
+    expectedEndAt: null,
+    pausedAt: s.lastInterruptedAt ?? null,
+    breaksTaken: 0,
   };
   await client.query(
     `INSERT INTO public.focus_sessions (
@@ -927,20 +1024,20 @@ async function upsertFocusSessionRow(client: PgClientLike, s: FocusSessionRecord
       s.structureId ?? null,
       s.taskId ?? null,
       s.domain,
-      s.mode,
+      s.sessionMode ?? 'focus',
       s.goalId ?? null,
       s.lessonSlotId ?? null,
       s.lessonSubject ?? null,
       s.liveLessonId ?? null,
       s.status,
       Math.round(s.targetDurationSeconds),
-      Math.round(s.activeFocusSeconds),
-      Math.round(s.rewardCoinsAwarded),
-      Boolean(s.gpsVerified),
+      Math.round(s.elapsedFocusedSeconds),
+      Math.round(s.coinsAwarded),
+      Boolean(s.gpsVerifiedAtStart),
       s.gpsVerifiedAtStart ?? null,
       s.gpsStatus ?? null,
       s.lastGpsVerifiedAt ?? null,
-      s.lastVerifiedGps ? JSON.stringify(s.lastVerifiedGps) : null,
+      null,
       s.lastDistanceMeters ?? null,
       s.gpsOutOfBoundsStrikes ?? null,
       s.geofenceDisconnectReason ?? null,
@@ -954,9 +1051,9 @@ async function upsertFocusSessionRow(client: PgClientLike, s: FocusSessionRecord
       Boolean(s.rewardLedgerApplied),
       JSON.stringify(s.interruptions ?? []),
       s.startedAt,
-      s.expectedEndAt ?? null,
-      s.pausedAt ?? null,
-      s.completedAt ?? null,
+      null,
+      s.lastInterruptedAt ?? null,
+      s.endedAt ?? null,
       JSON.stringify(metadata),
     ]
   );
@@ -1095,8 +1192,8 @@ async function upsertRewardCategoryRow(client: PgClientLike, c: RewardCategoryRe
       c.name,
       c.description ?? '',
       c.defaultImageUrl ?? null,
-      c.defaultBenefitType ?? null,
-      Boolean(c.requiresOwnerApprovalByDefault),
+      c.defaultFundingType ?? null,
+      Boolean(c.requiresOwnerApproval),
       Boolean(c.isDefault),
       c.active !== false,
       c.sortOrder ?? 100,
@@ -1157,8 +1254,9 @@ export async function insertCoinTransactionRow(
   await client.query(
     `INSERT INTO public.coin_transactions (
       id, organization_id, domain, user_id, user_name, amount, entry_type,
-      tx_type, source, reason, actor_id, actor_name, balance_after, created_at
-    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+      tx_type, source, reason, actor_id, actor_name, balance_after,
+      goal_id, goal_title, goal_assignment_id, created_at
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
     ON CONFLICT (id) DO NOTHING`,
     [
       entry.id,
@@ -1174,6 +1272,9 @@ export async function insertCoinTransactionRow(
       entry.actorId,
       entry.actorName,
       Math.max(0, Math.round(balanceAfter)),
+      entry.goalId ?? null,
+      entry.goalTitle ?? null,
+      entry.goalAssignmentId ?? null,
       entry.createdAt,
     ]
   );
@@ -1243,7 +1344,7 @@ async function upsertTaskRow(client: PgClientLike, t: TaskRecord): Promise<void>
       Boolean(t.coinRewardApplied),
       Math.round(t.linkedFocusMinutes ?? 0),
       t.completedAt ?? null,
-      JSON.stringify({ estimatedMinutes: t.estimatedMinutes ?? null }),
+      JSON.stringify({}),
       t.createdAt,
       t.updatedAt ?? t.createdAt,
     ]
@@ -1694,7 +1795,7 @@ export async function flushTenantDelta(
     await client.query('DELETE FROM public.rewards WHERE id = $1', [id]);
   }
 
-  const catDiff = diffById(before.rewardCategories, after.rewardCategories);
+  const catDiff = diffById(before.rewardCategories ?? [], after.rewardCategories ?? []);
   for (const c of catDiff.upserts) await upsertRewardCategoryRow(client, c);
   for (const id of catDiff.deletedIds) {
     await client.query('DELETE FROM public.reward_categories WHERE id = $1', [id]);
@@ -1735,9 +1836,9 @@ export async function flushTenantDelta(
   const codeDiff = diffById(before.orgAccessCodes ?? [], after.orgAccessCodes ?? []);
   for (const code of codeDiff.upserts) await upsertOrgAccessCodeRow(client, code);
 
-  const budgetDiff = diffById(
-    before.departmentBudgetAllocations ?? [],
-    after.departmentBudgetAllocations ?? []
+  const budgetDiff = diffById<DepartmentBudgetAllocationRecord>(
+    before.departmentBudgets ?? [],
+    after.departmentBudgets ?? []
   );
   for (const b of budgetDiff.upserts) await upsertDeptBudgetRow(client, b);
 
@@ -1759,7 +1860,10 @@ export async function flushTenantDelta(
     }
   }
 
-  const ttDiff = diffById(before.classTimetables ?? [], after.classTimetables ?? []);
+  const ttDiff = diffById<ClassTimetableRecord>(
+    before.timetables ?? [],
+    after.timetables ?? []
+  );
   for (const tt of ttDiff.upserts) await upsertTimetableRow(client, tt);
 
   const lessonDiff = diffById(before.liveLessonSessions ?? [], after.liveLessonSessions ?? []);
@@ -1769,6 +1873,77 @@ export async function flushTenantDelta(
   for (const g of after.schoolGpsEvents ?? []) {
     if (!gpsIdsBefore.has(g.id)) await insertSchoolGpsEventRow(client, g);
   }
+
+  // Migration 017: Competitive Goals & Performance-Based FocusCoins
+  const compGoalDiff = diffById<CompetitiveGoalRecord>(
+    before.competitiveGoals ?? [],
+    after.competitiveGoals ?? []
+  );
+  for (const g of compGoalDiff.upserts) await upsertCompetitiveGoalRow(client, g);
+
+  const compAssignDiff = diffById<CompetitiveGoalAssignmentRecord>(
+    before.competitiveGoalAssignments ?? [],
+    after.competitiveGoalAssignments ?? []
+  );
+  for (const a of compAssignDiff.upserts) await upsertCompetitiveGoalAssignmentRow(client, a);
+  for (const id of compAssignDiff.deletedIds) {
+    await client.query('DELETE FROM public.competitive_goal_assignments WHERE id = $1', [id]);
+  }
+
+  for (const id of compGoalDiff.deletedIds) {
+    await client.query('DELETE FROM public.competitive_goals WHERE id = $1', [id]);
+  }
+
+  const compPauseDiff = diffById<CompetitiveGoalPausePeriodRecord>(
+    before.competitiveGoalPausePeriods ?? [],
+    after.competitiveGoalPausePeriods ?? []
+  );
+  for (const p of compPauseDiff.upserts) await upsertCompetitiveGoalPauseRow(client, p);
+
+  const compSubDiff = diffById<CompetitiveGoalSubmissionRecord>(
+    before.competitiveGoalSubmissions ?? [],
+    after.competitiveGoalSubmissions ?? []
+  );
+  for (const s of compSubDiff.upserts) await upsertCompetitiveGoalSubmissionRow(client, s);
+
+  const awardIdsBefore = new Set((before.competitiveGoalRewardAwards ?? []).map((a) => a.id));
+  for (const aw of after.competitiveGoalRewardAwards ?? []) {
+    if (!awardIdsBefore.has(aw.id)) await insertCompetitiveGoalRewardAwardRow(client, aw);
+  }
+
+  // Migration 018: Business ROI, Smart Notifications & Performance Forecast
+  const roiBeforeMap = new Map(
+    (before.businessRoiAssumptions ?? []).map((r) => [r.organizationId, stableJson(r)])
+  );
+  for (const r of after.businessRoiAssumptions ?? []) {
+    if (roiBeforeMap.get(r.organizationId) !== stableJson(r)) {
+      await upsertBusinessRoiAssumptionsRow(client, r);
+    }
+  }
+
+  const notifPrefBeforeMap = new Map(
+    (before.notificationPreferences ?? []).map((p) => [p.userId, stableJson(p)])
+  );
+  for (const p of after.notificationPreferences ?? []) {
+    if (notifPrefBeforeMap.get(p.userId) !== stableJson(p)) {
+      await upsertNotificationPreferenceRow(client, p);
+    }
+  }
+
+  const smartNotifDiff = diffById<SmartNotificationRecord>(
+    before.smartNotifications ?? [],
+    after.smartNotifications ?? []
+  );
+  for (const n of smartNotifDiff.upserts) await upsertSmartNotificationRow(client, n);
+  for (const id of smartNotifDiff.deletedIds) {
+    await client.query('DELETE FROM public.smart_notifications WHERE id = $1', [id]);
+  }
+
+  const targetDiff = diffById<PerformanceTargetRecord>(
+    before.performanceTargets ?? [],
+    after.performanceTargets ?? []
+  );
+  for (const t of targetDiff.upserts) await upsertPerformanceTargetRow(client, t);
 
   const violIdsBefore = new Set((before.entitlementViolations ?? []).map((v) => v.id));
   const newViolations = (after.entitlementViolations ?? []).filter((v) => !violIdsBefore.has(v.id));
@@ -1781,6 +1956,468 @@ export async function flushTenantDelta(
   if (newAudits.length > 0) {
     await appendAuthenticatedAuditRows(client, newAudits);
   }
+}
+
+// ============================================================================
+// Migration 017: Competitive Goals Upsert / Insert Helpers
+// ============================================================================
+
+async function upsertCompetitiveGoalRow(
+  client: PgClientLike,
+  g: CompetitiveGoalRecord
+): Promise<void> {
+  await client.query(
+    `INSERT INTO public.competitive_goals (
+      id, organization_id, domain, title, description, requirements,
+      quality_standards, completion_criteria, comparison_group_key,
+      assignment_scope, structure_id, deadline_at, distribution_mode,
+      quality_weight_pct, speed_weight_pct, deadline_weight_pct,
+      base_coins, max_quality_bonus_coins, max_speed_bonus_coins,
+      deadline_bonus_coins, rank_1_bonus_coins, rank_2_bonus_coins,
+      rank_3_bonus_coins, min_quality_for_speed_bonus, expected_duration_seconds,
+      allow_pause, status, created_by_id, created_by_name, created_at, updated_at
+    ) VALUES (
+      $1,$2,$3,$4,$5,$6,
+      $7,$8,$9,
+      $10,$11,$12,$13,
+      $14,$15,$16,
+      $17,$18,$19,
+      $20,$21,$22,
+      $23,$24,$25,
+      $26,$27,$28,$29,$30,$31
+    )
+    ON CONFLICT (id) DO UPDATE SET
+      title = EXCLUDED.title,
+      description = EXCLUDED.description,
+      requirements = EXCLUDED.requirements,
+      quality_standards = EXCLUDED.quality_standards,
+      completion_criteria = EXCLUDED.completion_criteria,
+      comparison_group_key = EXCLUDED.comparison_group_key,
+      assignment_scope = EXCLUDED.assignment_scope,
+      structure_id = EXCLUDED.structure_id,
+      deadline_at = EXCLUDED.deadline_at,
+      distribution_mode = EXCLUDED.distribution_mode,
+      quality_weight_pct = EXCLUDED.quality_weight_pct,
+      speed_weight_pct = EXCLUDED.speed_weight_pct,
+      deadline_weight_pct = EXCLUDED.deadline_weight_pct,
+      base_coins = EXCLUDED.base_coins,
+      max_quality_bonus_coins = EXCLUDED.max_quality_bonus_coins,
+      max_speed_bonus_coins = EXCLUDED.max_speed_bonus_coins,
+      deadline_bonus_coins = EXCLUDED.deadline_bonus_coins,
+      rank_1_bonus_coins = EXCLUDED.rank_1_bonus_coins,
+      rank_2_bonus_coins = EXCLUDED.rank_2_bonus_coins,
+      rank_3_bonus_coins = EXCLUDED.rank_3_bonus_coins,
+      min_quality_for_speed_bonus = EXCLUDED.min_quality_for_speed_bonus,
+      expected_duration_seconds = EXCLUDED.expected_duration_seconds,
+      allow_pause = EXCLUDED.allow_pause,
+      status = EXCLUDED.status,
+      updated_at = EXCLUDED.updated_at`,
+    [
+      g.id,
+      g.organizationId,
+      g.domain,
+      g.title,
+      g.description ?? '',
+      g.requirements ?? '',
+      g.qualityStandards ?? '',
+      g.completionCriteria ?? '',
+      g.comparisonGroupKey ?? null,
+      g.assignmentScope,
+      g.structureId ?? null,
+      g.deadlineAt,
+      g.distributionMode,
+      g.scoring.qualityWeightPct,
+      g.scoring.speedWeightPct,
+      g.scoring.deadlineWeightPct,
+      Math.max(0, Math.round(g.scoring.baseCoins ?? 0)),
+      Math.max(0, Math.round(g.scoring.maxQualityBonusCoins ?? 0)),
+      Math.max(0, Math.round(g.scoring.maxSpeedBonusCoins ?? 0)),
+      Math.max(0, Math.round(g.scoring.deadlineBonusCoins ?? 0)),
+      Math.max(0, Math.round(g.scoring.rank1BonusCoins ?? 0)),
+      Math.max(0, Math.round(g.scoring.rank2BonusCoins ?? 0)),
+      Math.max(0, Math.round(g.scoring.rank3BonusCoins ?? 0)),
+      Math.max(0, Math.min(100, Math.round(g.scoring.minQualityForSpeedBonus ?? 70))),
+      g.scoring.expectedDurationSeconds ? Math.max(1, Math.round(g.scoring.expectedDurationSeconds)) : null,
+      g.allowPause !== false,
+      g.status,
+      g.createdById,
+      g.createdByName,
+      g.createdAt,
+      g.updatedAt ?? g.createdAt,
+    ]
+  );
+}
+
+async function upsertCompetitiveGoalAssignmentRow(
+  client: PgClientLike,
+  a: CompetitiveGoalAssignmentRecord
+): Promise<void> {
+  await client.query(
+    `INSERT INTO public.competitive_goal_assignments (
+      id, organization_id, goal_id, user_id, user_name, structure_id, structure_name,
+      status, assigned_at, started_at, paused_at, submitted_at, reviewed_at, completed_at,
+      total_elapsed_seconds, total_paused_seconds, active_working_seconds, is_late,
+      submission_note, submission_count, quality_score, speed_score, deadline_score,
+      final_performance_score, rank_position, base_coins_awarded, quality_bonus_awarded,
+      speed_bonus_awarded, deadline_bonus_awarded, ranking_bonus_awarded, coins_awarded,
+      reward_issued, reward_transaction_id, reviewed_by_id, reviewed_by_name, reviewer_notes,
+      created_at, updated_at
+    ) VALUES (
+      $1,$2,$3,$4,$5,$6,$7,
+      $8,$9,$10,$11,$12,$13,$14,
+      $15,$16,$17,$18,
+      $19,$20,$21,$22,$23,
+      $24,$25,$26,$27,
+      $28,$29,$30,$31,
+      $32,$33,$34,$35,$36,
+      $37,$38
+    )
+    ON CONFLICT (id) DO UPDATE SET
+      user_name = EXCLUDED.user_name,
+      structure_id = EXCLUDED.structure_id,
+      structure_name = EXCLUDED.structure_name,
+      status = EXCLUDED.status,
+      started_at = EXCLUDED.started_at,
+      paused_at = EXCLUDED.paused_at,
+      submitted_at = EXCLUDED.submitted_at,
+      reviewed_at = EXCLUDED.reviewed_at,
+      completed_at = EXCLUDED.completed_at,
+      total_elapsed_seconds = EXCLUDED.total_elapsed_seconds,
+      total_paused_seconds = EXCLUDED.total_paused_seconds,
+      active_working_seconds = EXCLUDED.active_working_seconds,
+      is_late = EXCLUDED.is_late,
+      submission_note = EXCLUDED.submission_note,
+      submission_count = EXCLUDED.submission_count,
+      quality_score = EXCLUDED.quality_score,
+      speed_score = EXCLUDED.speed_score,
+      deadline_score = EXCLUDED.deadline_score,
+      final_performance_score = EXCLUDED.final_performance_score,
+      rank_position = EXCLUDED.rank_position,
+      base_coins_awarded = EXCLUDED.base_coins_awarded,
+      quality_bonus_awarded = EXCLUDED.quality_bonus_awarded,
+      speed_bonus_awarded = EXCLUDED.speed_bonus_awarded,
+      deadline_bonus_awarded = EXCLUDED.deadline_bonus_awarded,
+      ranking_bonus_awarded = EXCLUDED.ranking_bonus_awarded,
+      coins_awarded = EXCLUDED.coins_awarded,
+      reward_issued = EXCLUDED.reward_issued,
+      reward_transaction_id = EXCLUDED.reward_transaction_id,
+      reviewed_by_id = EXCLUDED.reviewed_by_id,
+      reviewed_by_name = EXCLUDED.reviewed_by_name,
+      reviewer_notes = EXCLUDED.reviewer_notes,
+      updated_at = EXCLUDED.updated_at`,
+    [
+      a.id,
+      a.organizationId,
+      a.goalId,
+      a.userId,
+      a.userName,
+      a.structureId ?? null,
+      a.structureName ?? null,
+      a.status,
+      a.assignedAt,
+      a.startedAt ?? null,
+      a.pausedAt ?? null,
+      a.submittedAt ?? null,
+      a.reviewedAt ?? null,
+      a.completedAt ?? null,
+      Math.max(0, Math.round(a.totalElapsedSeconds ?? 0)),
+      Math.max(0, Math.round(a.totalPausedSeconds ?? 0)),
+      Math.max(0, Math.round(a.activeWorkingSeconds ?? 0)),
+      typeof a.isLate === 'boolean' ? a.isLate : null,
+      a.submissionNote ?? null,
+      Math.max(0, Math.round(a.submissionCount ?? 0)),
+      a.qualityScore ?? null,
+      a.speedScore ?? null,
+      a.deadlineScore ?? null,
+      a.finalPerformanceScore ?? null,
+      a.rankPosition ?? null,
+      Math.max(0, Math.round(a.baseCoinsAwarded ?? 0)),
+      Math.max(0, Math.round(a.qualityBonusAwarded ?? 0)),
+      Math.max(0, Math.round(a.speedBonusAwarded ?? 0)),
+      Math.max(0, Math.round(a.deadlineBonusAwarded ?? 0)),
+      Math.max(0, Math.round(a.rankingBonusAwarded ?? 0)),
+      Math.max(0, Math.round(a.coinsAwarded ?? 0)),
+      Boolean(a.rewardIssued),
+      a.rewardTransactionId ?? null,
+      a.reviewedById ?? null,
+      a.reviewedByName ?? null,
+      a.reviewerNotes ?? null,
+      a.createdAt,
+      a.updatedAt ?? a.createdAt,
+    ]
+  );
+}
+
+async function upsertCompetitiveGoalPauseRow(
+  client: PgClientLike,
+  p: CompetitiveGoalPausePeriodRecord
+): Promise<void> {
+  await client.query(
+    `INSERT INTO public.competitive_goal_pause_periods (
+      id, organization_id, assignment_id, goal_id, user_id,
+      paused_at, resumed_at, duration_seconds, reason, created_at
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+    ON CONFLICT (id) DO UPDATE SET
+      resumed_at = EXCLUDED.resumed_at,
+      duration_seconds = EXCLUDED.duration_seconds,
+      reason = EXCLUDED.reason`,
+    [
+      p.id,
+      p.organizationId,
+      p.assignmentId,
+      p.goalId,
+      p.userId,
+      p.pausedAt,
+      p.resumedAt ?? null,
+      p.durationSeconds !== undefined ? Math.max(0, Math.round(p.durationSeconds)) : null,
+      p.reason ?? null,
+      p.createdAt,
+    ]
+  );
+}
+
+async function upsertCompetitiveGoalSubmissionRow(
+  client: PgClientLike,
+  s: CompetitiveGoalSubmissionRecord
+): Promise<void> {
+  await client.query(
+    `INSERT INTO public.competitive_goal_submissions (
+      id, organization_id, assignment_id, goal_id, user_id, attempt_number,
+      submitted_at, elapsed_seconds_at_submit, active_seconds_at_submit, is_late,
+      note, evidence_url, review_decision, quality_score, reviewer_id,
+      reviewer_name, reviewer_notes, reviewed_at
+    ) VALUES (
+      $1,$2,$3,$4,$5,$6,
+      $7,$8,$9,$10,
+      $11,$12,$13,$14,$15,
+      $16,$17,$18
+    )
+    ON CONFLICT (id) DO UPDATE SET
+      review_decision = EXCLUDED.review_decision,
+      quality_score = EXCLUDED.quality_score,
+      reviewer_id = EXCLUDED.reviewer_id,
+      reviewer_name = EXCLUDED.reviewer_name,
+      reviewer_notes = EXCLUDED.reviewer_notes,
+      reviewed_at = EXCLUDED.reviewed_at`,
+    [
+      s.id,
+      s.organizationId,
+      s.assignmentId,
+      s.goalId,
+      s.userId,
+      Math.max(1, Math.round(s.attemptNumber)),
+      s.submittedAt,
+      Math.max(0, Math.round(s.elapsedSecondsAtSubmit ?? 0)),
+      Math.max(0, Math.round(s.activeSecondsAtSubmit ?? 0)),
+      Boolean(s.isLate),
+      s.note ?? '',
+      s.evidenceUrl ?? null,
+      s.reviewDecision ?? null,
+      s.qualityScore ?? null,
+      s.reviewerId ?? null,
+      s.reviewerName ?? null,
+      s.reviewerNotes ?? null,
+      s.reviewedAt ?? null,
+    ]
+  );
+}
+
+async function insertCompetitiveGoalRewardAwardRow(
+  client: PgClientLike,
+  aw: CompetitiveGoalRewardAwardRecord
+): Promise<void> {
+  await client.query(
+    `INSERT INTO public.competitive_goal_reward_awards (
+      id, organization_id, assignment_id, goal_id, user_id, ledger_transaction_id,
+      base_coins, quality_bonus_coins, speed_bonus_coins, deadline_bonus_coins,
+      ranking_bonus_coins, total_coins, quality_score, speed_score, deadline_score,
+      final_performance_score, rank_position, award_kind, approved_by_id,
+      approved_by_name, reason, awarded_at
+    ) VALUES (
+      $1,$2,$3,$4,$5,$6,
+      $7,$8,$9,$10,
+      $11,$12,$13,$14,$15,
+      $16,$17,$18,$19,
+      $20,$21,$22
+    )
+    ON CONFLICT (id) DO NOTHING`,
+    [
+      aw.id,
+      aw.organizationId,
+      aw.assignmentId,
+      aw.goalId,
+      aw.userId,
+      aw.ledgerTransactionId,
+      Math.max(0, Math.round(aw.baseCoins ?? 0)),
+      Math.max(0, Math.round(aw.qualityBonusCoins ?? 0)),
+      Math.max(0, Math.round(aw.speedBonusCoins ?? 0)),
+      Math.max(0, Math.round(aw.deadlineBonusCoins ?? 0)),
+      Math.max(0, Math.round(aw.rankingBonusCoins ?? 0)),
+      Math.max(0, Math.round(aw.totalCoins ?? 0)),
+      aw.qualityScore,
+      aw.speedScore,
+      aw.deadlineScore,
+      aw.finalPerformanceScore,
+      aw.rankPosition ?? null,
+      aw.awardKind ?? 'initial',
+      aw.approvedById,
+      aw.approvedByName,
+      aw.reason ?? '',
+      aw.awardedAt,
+    ]
+  );
+}
+
+// ============================================================================
+// Migration 018: ROI, Smart Notifications & Performance Forecast Helpers
+// ============================================================================
+
+async function upsertBusinessRoiAssumptionsRow(
+  client: PgClientLike,
+  r: BusinessRoiAssumptionsRecord
+): Promise<void> {
+  await client.query(
+    `INSERT INTO public.business_roi_assumptions (
+      organization_id, currency, estimated_value_per_completed_goal,
+      hourly_labor_value, monthly_operational_cost, monthly_reward_cost_override,
+      monthly_subscription_cost_override, notes, updated_by_id, updated_by_name, updated_at
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+    ON CONFLICT (organization_id) DO UPDATE SET
+      currency = EXCLUDED.currency,
+      estimated_value_per_completed_goal = EXCLUDED.estimated_value_per_completed_goal,
+      hourly_labor_value = EXCLUDED.hourly_labor_value,
+      monthly_operational_cost = EXCLUDED.monthly_operational_cost,
+      monthly_reward_cost_override = EXCLUDED.monthly_reward_cost_override,
+      monthly_subscription_cost_override = EXCLUDED.monthly_subscription_cost_override,
+      notes = EXCLUDED.notes,
+      updated_by_id = EXCLUDED.updated_by_id,
+      updated_by_name = EXCLUDED.updated_by_name,
+      updated_at = EXCLUDED.updated_at`,
+    [
+      r.organizationId,
+      r.currency ?? 'USD',
+      r.estimatedValuePerCompletedGoal,
+      r.hourlyLaborValue,
+      r.monthlyOperationalCost ?? 0,
+      r.monthlyRewardCostOverride,
+      r.monthlySubscriptionCostOverride,
+      r.notes ?? '',
+      r.updatedById,
+      r.updatedByName,
+      r.updatedAt ?? new Date().toISOString(),
+    ]
+  );
+}
+
+async function upsertNotificationPreferenceRow(
+  client: PgClientLike,
+  p: NotificationPreferenceRecord
+): Promise<void> {
+  await client.query(
+    `INSERT INTO public.notification_preferences (
+      user_id, organization_id, in_app_enabled, email_enabled, push_enabled,
+      quiet_hours_start, quiet_hours_end, disabled_event_types, updated_at
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::text[],$9)
+    ON CONFLICT (user_id) DO UPDATE SET
+      in_app_enabled = EXCLUDED.in_app_enabled,
+      email_enabled = EXCLUDED.email_enabled,
+      push_enabled = EXCLUDED.push_enabled,
+      quiet_hours_start = EXCLUDED.quiet_hours_start,
+      quiet_hours_end = EXCLUDED.quiet_hours_end,
+      disabled_event_types = EXCLUDED.disabled_event_types,
+      updated_at = EXCLUDED.updated_at`,
+    [
+      p.userId,
+      p.organizationId,
+      p.inAppEnabled !== false,
+      Boolean(p.emailEnabled),
+      Boolean(p.pushEnabled),
+      p.quietHoursStart ?? null,
+      p.quietHoursEnd ?? null,
+      p.disabledEventTypes ?? [],
+      p.updatedAt ?? new Date().toISOString(),
+    ]
+  );
+}
+
+async function upsertSmartNotificationRow(
+  client: PgClientLike,
+  n: SmartNotificationRecord
+): Promise<void> {
+  await client.query(
+    `INSERT INTO public.smart_notifications (
+      id, organization_id, user_id, recipient_role, event_type, category,
+      severity, title, message, action_route, entity_type, entity_id,
+      essential, dedup_key, channel_in_app, channel_email_status,
+      channel_push_status, sender_id, sender_name, is_read, read_at, created_at
+    ) VALUES (
+      $1,$2,$3,$4,$5,$6,
+      $7,$8,$9,$10,$11,$12,
+      $13,$14,$15,$16,
+      $17,$18,$19,$20,$21,$22
+    )
+    ON CONFLICT (id) DO UPDATE SET
+      channel_in_app = EXCLUDED.channel_in_app,
+      channel_email_status = EXCLUDED.channel_email_status,
+      channel_push_status = EXCLUDED.channel_push_status,
+      is_read = EXCLUDED.is_read,
+      read_at = EXCLUDED.read_at`,
+    [
+      n.id,
+      n.organizationId,
+      n.userId,
+      n.recipientRole,
+      n.eventType,
+      n.category,
+      n.severity ?? 'info',
+      n.title,
+      n.message,
+      n.actionRoute ?? null,
+      n.entityType ?? null,
+      n.entityId ?? null,
+      Boolean(n.essential),
+      n.dedupKey,
+      n.channelInApp !== false,
+      n.channelEmailStatus ?? 'disabled',
+      n.channelPushStatus ?? 'disabled',
+      n.senderId ?? null,
+      n.senderName ?? null,
+      Boolean(n.isRead),
+      n.readAt ?? null,
+      n.createdAt,
+    ]
+  );
+}
+
+async function upsertPerformanceTargetRow(
+  client: PgClientLike,
+  t: PerformanceTargetRecord
+): Promise<void> {
+  await client.query(
+    `INSERT INTO public.performance_targets (
+      id, organization_id, structure_id, period_type, period_key,
+      target_completion_rate_pct, target_completed_goals,
+      updated_by_id, updated_by_name, updated_at
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+    ON CONFLICT (id) DO UPDATE SET
+      target_completion_rate_pct = EXCLUDED.target_completion_rate_pct,
+      target_completed_goals = EXCLUDED.target_completed_goals,
+      updated_by_id = EXCLUDED.updated_by_id,
+      updated_by_name = EXCLUDED.updated_by_name,
+      updated_at = EXCLUDED.updated_at`,
+    [
+      t.id,
+      t.organizationId,
+      t.structureId ?? null,
+      t.periodType,
+      t.periodKey,
+      t.targetCompletionRatePct,
+      Math.max(0, Math.round(t.targetCompletedGoals ?? 0)),
+      t.updatedById,
+      t.updatedByName,
+      t.updatedAt ?? new Date().toISOString(),
+    ]
+  );
 }
 
 export async function executeWithTenantDomain<TResult>(

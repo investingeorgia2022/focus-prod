@@ -16,9 +16,15 @@ import type {
   BonusSettingsRecord,
   BusinessOnboardingInviteRecord,
   BusinessOnboardingInviteRedeemedEntry,
+  BusinessRoiAssumptionsRecord,
   ChallengeRecord,
   ClassTimetableRecord,
   CoinLedgerRecord,
+  CompetitiveGoalAssignmentRecord,
+  CompetitiveGoalPausePeriodRecord,
+  CompetitiveGoalRecord,
+  CompetitiveGoalRewardAwardRecord,
+  CompetitiveGoalSubmissionRecord,
   DepartmentBudgetAllocationRecord,
   EnterpriseSlaConfigRecord,
   EntitlementFeatureKey,
@@ -33,11 +39,13 @@ import type {
   InvitationRecord,
   LiveLessonSessionRecord,
   ManagerDelegationFlags,
+  NotificationPreferenceRecord,
   NotificationRecord,
   OrgAccessCodeJoinedUserEntry,
   OrgAccessCodeRecord,
   OrganizationRecord,
   PerformanceGoalRecord,
+  PerformanceTargetRecord,
   PlatformPlanConfigRecord,
   PlatformSettingsRecord,
   RedemptionRecord,
@@ -45,6 +53,8 @@ import type {
   RewardStoreItemRecord,
   SchoolGpsEventRecord,
   ServerSessionRecord,
+  SmartNotificationEventType,
+  SmartNotificationRecord,
   StructureUnitRecord,
   SubscriptionBillingCycle,
   SubscriptionContractRecord,
@@ -100,7 +110,7 @@ export function toNumOpt(value: unknown): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
-export function toObj<T extends Record<string, unknown>>(value: unknown, fallback: T): T {
+export function toObj<T extends object>(value: unknown, fallback: T): T {
   if (value && typeof value === 'object' && !Array.isArray(value)) {
     return value as T;
   }
@@ -185,7 +195,7 @@ export function rowToOrganization(row: PgRow): OrganizationRecord {
   return {
     id: String(row.id),
     name: String(row.name),
-    domain: row.domain as AppDomain,
+    domain: row.domain === 'school' ? 'school' : 'work',
     ageGroupTier: (row.age_group_tier as OrganizationRecord['ageGroupTier']) ?? 'university_adult',
     tagline: typeof row.tagline === 'string' ? row.tagline : '',
     logoUrl: typeof row.logo_url === 'string' ? row.logo_url : undefined,
@@ -202,40 +212,37 @@ export function rowToOrganization(row: PgRow): OrganizationRecord {
     seatLimit: toNum(row.seat_limit, 50),
     monthlyPriceEstimate: toNum(row.monthly_price_estimate, 0),
     accessBlocked: Boolean(row.access_blocked),
-    branding: toObj(row.branding, { primaryColor: '#1E3A5F', secondaryColor: '#F59E0B', compactHeader: false }),
-    workSchedule: toObj(row.work_schedule, {
+    workSchedule: toObj<OrganizationRecord['workSchedule'] & object>(row.work_schedule, {
       workDays: [1, 2, 3, 4, 5],
       startTime: '09:00',
       endTime: '17:30',
-      strictWorkHoursOnly: false,
-      allowAfterHoursBonus: true,
+      enforceSchedule: false,
     }),
-    geofence: toObj(row.geofence, {
-      mode: 'off',
-      latitude: 0,
-      longitude: 0,
-      radiusMeters: 200,
-      allowTeacherOverride: false,
-    }),
+    geofenceConfig: row.geofence
+      ? toObj(row.geofence, undefined as unknown as NonNullable<OrganizationRecord['geofenceConfig']>)
+      : undefined,
     pointsConfig: toObj(row.points_config, {
-      coinsPerFocusMinute: 1,
-      minVerifiedMinutesForCoins: 10,
-      completionBonusCoins: 5,
-      healthyBreakBonusCoins: 2,
-      dailyFocusCoinCap: 250,
+      pointsPerMinute: 1,
+      dailyGoalBonus: 20,
+      welcomeBonus: 0,
+      requireReasonOnDeduct: true,
     }),
-    rewardBudget: row.reward_budget ? toObj(row.reward_budget, {}) : undefined,
+    rewardBudget: row.reward_budget
+      ? toObj(row.reward_budget, undefined as unknown as NonNullable<OrganizationRecord['rewardBudget']>)
+      : undefined,
     securityConfig: toObj(row.security_config, {
-      enforceStrictGpsChecks: false,
       allowSelfRegistration: settings.allowSelfRegistration !== false,
-      requireInvitationCode: false,
+      sessionLockEnforced: true,
+      strictPrivacyD308: true,
     }),
-    featuresConfig: row.features_config ? toObj(row.features_config, {}) : undefined,
+    featuresConfig: row.features_config
+      ? toObj(row.features_config, undefined as unknown as NonNullable<OrganizationRecord['featuresConfig']>)
+      : undefined,
     interruptionPolicy: toObj(row.interruption_policy, {
-      allowShortInterruptions: true,
-      graceWindowSeconds: 45,
+      mode: 'pause_and_register',
+      gracePeriodSeconds: 45,
       maxInterruptionsPerSession: 3,
-      strictAntiTamperMode: false,
+      autoCloseOnExceeded: false,
     }),
     createdAt: toIso(row.created_at),
   };
@@ -269,16 +276,13 @@ export function rowToUser(row: PgRow): UserAccountRecord {
     role: row.role as AppRole,
     isRootSuperAdmin: Boolean(row.is_root_super_admin),
     structureId: primaryStructureId,
-    structureIds,
     adminPermissions: row.admin_permissions ? toArr<AdminPermissionKey>(row.admin_permissions, []) : undefined,
     customPermissions: row.custom_permissions
       ? toObj<UserCustomPermissions>(row.custom_permissions, { granted: [], restricted: [] })
       : undefined,
     status: (row.status as UserAccountRecord['status']) || 'active',
     mustSetPassword: Boolean(row.must_set_password),
-    invitedById: typeof row.invited_by_id === 'string' ? row.invited_by_id : undefined,
     invitedAt: toIsoOpt(row.invited_at),
-    lastLoginAt: toIsoOpt(row.last_login_at),
     emailVerified: Boolean(row.email_verified),
     emailVerifiedAt: toIsoOpt(row.email_verified_at),
     mfaEnabled: Boolean(row.mfa_enabled),
@@ -288,8 +292,6 @@ export function rowToUser(row: PgRow): UserAccountRecord {
     mfaBackupCodeHashes: toArr<string>(row.mfa_backup_code_hashes, []),
     mfaLastUsedStep: toNumOpt(row.mfa_last_used_step),
     mfaEnrolledAt: toIsoOpt(row.mfa_enrolled_at),
-    loginAttempts: toNumOpt(row.login_attempts),
-    loginLockedUntil: row.login_locked_until ? Date.parse(toIso(row.login_locked_until)) : undefined,
     coinsBalance: toNum(row.focus_coins, 0),
     lifetimeCoinsEarned: toNum(row.lifetime_coins, 0),
     streakDays: toNum(row.streak_days, 0),
@@ -424,42 +426,34 @@ export function rowToStructure(row: PgRow): StructureUnitRecord {
 }
 
 export function rowToFocusSession(row: PgRow): FocusSessionRecord {
-  const meta = toObj<Record<string, unknown>>(row.metadata, {});
   return {
     id: String(row.id),
     userId: String(row.user_id),
     organizationId: String(row.organization_id),
     domain: (row.domain as 'school' | 'work') || 'work',
     structureId: typeof row.structure_id === 'string' ? row.structure_id : undefined,
-    mode: (row.session_mode as FocusSessionRecord['mode']) || 'deep_focus',
+    sessionMode: (row.session_mode as FocusSessionRecord['sessionMode']) || 'focus',
     taskId: typeof row.task_id === 'string' ? row.task_id : undefined,
     goalId: typeof row.goal_id === 'string' ? row.goal_id : undefined,
     lessonSlotId: typeof row.lesson_slot_id === 'string' ? row.lesson_slot_id : undefined,
     lessonSubject: typeof row.lesson_subject === 'string' ? row.lesson_subject : undefined,
     liveLessonId: typeof row.live_lesson_id === 'string' ? row.live_lesson_id : undefined,
     targetDurationSeconds: toNum(row.target_duration_seconds, 1500),
-    activeFocusSeconds: toNum(row.elapsed_seconds, 0),
+    elapsedFocusedSeconds: toNum(row.elapsed_seconds, 0),
     startedAt: toIso(row.started_at),
-    expectedEndAt: toIsoOpt(row.expected_end_at) ?? toIsoOpt(meta.expectedEndAt) ?? new Date(Date.parse(toIso(row.started_at)) + toNum(row.target_duration_seconds, 1500) * 1000).toISOString(),
-    pausedAt: toIsoOpt(row.paused_at) ?? toIsoOpt(meta.pausedAt),
     lastResumedAt: toIsoOpt(row.last_resumed_at),
     lastSyncedAt: toIso(row.last_synced_at ?? row.started_at),
-    completedAt: toIsoOpt(row.completed_at),
+    endedAt: toIsoOpt(row.completed_at),
     status: row.status as FocusSessionRecord['status'],
-    gpsVerified: Boolean(row.gps_verified),
     gpsVerifiedAtStart: typeof row.gps_verified_at_start === 'boolean' ? row.gps_verified_at_start : undefined,
     gpsStatus: row.gps_status as FocusSessionRecord['gpsStatus'],
     lastGpsVerifiedAt: toIsoOpt(row.last_gps_verified_at),
-    lastVerifiedGps: row.last_verified_gps
-      ? toObj(row.last_verified_gps, undefined as unknown as NonNullable<FocusSessionRecord['lastVerifiedGps']>)
-      : undefined,
     lastDistanceMeters: toNumOpt(row.last_distance_meters),
     gpsOutOfBoundsStrikes: toNumOpt(row.gps_out_of_bounds_strikes),
     geofenceDisconnectReason: typeof row.geofence_disconnect_reason === 'string' ? row.geofence_disconnect_reason : undefined,
     validatedAt: toIsoOpt(row.validated_at),
-    rewardCoinsAwarded: toNum(row.coins_earned, 0),
+    coinsAwarded: toNum(row.coins_earned, 0),
     rewardLedgerApplied: Boolean(row.reward_ledger_applied),
-    breaksTaken: toNum(meta.breaksTaken, 0),
     interruptionCount: toNum(row.interruption_count, 0),
     totalInterruptionSeconds: toNum(row.total_interruption_seconds, 0),
     unverifiedSecondsExcluded: toNum(row.unverified_seconds_excluded, 0),
@@ -481,7 +475,6 @@ export function rowToFocusEvent(row: PgRow): FocusEventRecord {
 }
 
 export function rowToTask(row: PgRow): TaskRecord {
-  const meta = toObj<Record<string, unknown>>(row.metadata, {});
   return {
     id: String(row.id),
     organizationId: String(row.organization_id),
@@ -498,7 +491,6 @@ export function rowToTask(row: PgRow): TaskRecord {
     priority: (row.priority as TaskRecord['priority']) || 'medium',
     status: row.status as TaskRecord['status'],
     progressPct: toNum(row.progress_pct, 0),
-    estimatedMinutes: toNumOpt(meta.estimatedMinutes),
     dueAt: toIsoOpt(row.due_at),
     requiresApproval: Boolean(row.requires_approval),
     approvedById: typeof row.approved_by_id === 'string' ? row.approved_by_id : undefined,
@@ -603,8 +595,8 @@ export function rowToRewardCategory(row: PgRow): RewardCategoryRecord {
     name: String(row.name),
     description: String(row.description ?? ''),
     defaultImageUrl: typeof row.default_image_url === 'string' ? row.default_image_url : undefined,
-    defaultBenefitType: (row.default_funding_type as BenefitFundingType) ?? undefined,
-    requiresOwnerApprovalByDefault: Boolean(row.requires_owner_approval),
+    defaultFundingType: (row.default_funding_type as BenefitFundingType) ?? undefined,
+    requiresOwnerApproval: Boolean(row.requires_owner_approval),
     isDefault: Boolean(row.is_default),
     active: row.active !== false,
     sortOrder: toNum(row.sort_order, 100),
@@ -654,6 +646,9 @@ export function rowToLedgerEntry(row: PgRow): CoinLedgerRecord {
     reason: String(row.reason ?? ''),
     actorId: String(row.actor_id ?? row.user_id),
     actorName: String(row.actor_name ?? row.user_name ?? ''),
+    goalId: typeof row.goal_id === 'string' ? row.goal_id : undefined,
+    goalTitle: typeof row.goal_title === 'string' ? row.goal_title : undefined,
+    goalAssignmentId: typeof row.goal_assignment_id === 'string' ? row.goal_assignment_id : undefined,
     createdAt: toIso(row.created_at),
   };
 }
@@ -680,7 +675,7 @@ export function rowToSubscription(row: PgRow): TenantSubscriptionRecord {
     adminUserId: typeof row.admin_user_id === 'string' ? row.admin_user_id : '',
     adminName: String(row.admin_name ?? ''),
     contactEmail: String(row.contact_email ?? ''),
-    contactPhone: typeof row.contact_phone === 'string' ? row.contact_phone : undefined,
+    contactPhone: typeof row.contact_phone === 'string' ? row.contact_phone : '',
     planTier: row.plan_tier as SubscriptionPlanTier,
     planName: String(row.plan_name ?? ''),
     status: row.status as TenantSubscriptionRecord['status'],
@@ -844,7 +839,7 @@ export function rowToEntitlementViolation(row: PgRow): EntitlementViolationRecor
     expectedEntitlement: String(row.expected_entitlement ?? ''),
     actualAttemptOrDiscrepancy: String(row.actual_attempt_or_discrepancy ?? ''),
     severity: row.severity as EntitlementViolationRecord['severity'],
-    detectionSource: row.detection_source as EntitlementViolationRecord['detection_source'],
+    detectionSource: (row.detection_source as EntitlementViolationRecord['detectionSource']) || 'api_guard',
     actorUserId: typeof row.actor_user_id === 'string' ? row.actor_user_id : undefined,
     actorRole: typeof row.actor_role === 'string' ? (row.actor_role as AppRole) : undefined,
     createdAt: toIso(row.created_at),
@@ -1004,7 +999,7 @@ export function rowToBonusSettings(row: PgRow): BonusSettingsRecord {
     requireQualitativeReviewer: row.require_qualitative_reviewer !== false,
     allowFocusSessionsAsCriterion: row.allow_focus_sessions_as_criterion !== false,
     retentionDays: toNum(row.retention_days, 2555),
-    payrollIntegration: toObj(row.payroll_integration, {
+    payrollIntegration: toObj<BonusSettingsRecord['payrollIntegration']>(row.payroll_integration, {
       configured: false,
       webhookEndpointConfigured: false,
       exportFormatDefault: 'csv',
@@ -1026,10 +1021,12 @@ export function rowToBonusBudget(row: PgRow): BonusBudgetRecord {
     monthlyLimit: toNum(row.monthly_limit, 0),
     quarterlyLimit: toNum(row.quarterly_limit, 0),
     annualLimit: toNum(row.annual_limit, 0),
-    poolCash: toNum(row.pool_cash, 0),
-    poolGiftCards: toNum(row.pool_gift_cards, 0),
-    poolPhysicalRewards: toNum(row.pool_physical_rewards, 0),
-    poolFocusCoins: toNum(row.pool_focus_coins, 0),
+    pools: {
+      cash: toNum(row.pool_cash, 0),
+      giftCards: toNum(row.pool_gift_cards, 0),
+      physicalRewards: toNum(row.pool_physical_rewards, 0),
+      focusCoins: toNum(row.pool_focus_coins, 0),
+    },
     employeeMinReward: toNum(row.employee_min_reward, 0),
     employeeMaxReward: toNum(row.employee_max_reward, 0),
     employeeMaxFocusCoins: toNum(row.employee_max_focus_coins, 0),
@@ -1284,5 +1281,247 @@ export function rowToBonusAuditEvent(row: PgRow): BonusAuditEventRecord {
     prevHash: String(row.prev_hash),
     entryHash: String(row.entry_hash),
     createdAt: toIso(row.created_at),
+  };
+}
+
+// ============================================================================
+// Migration 017: Competitive Goals & Performance-Based FocusCoins
+// ============================================================================
+
+export function rowToCompetitiveGoal(row: PgRow): CompetitiveGoalRecord {
+  return {
+    id: String(row.id),
+    organizationId: String(row.organization_id),
+    domain: (row.domain as 'school' | 'work') || 'work',
+    title: String(row.title),
+    description: String(row.description ?? ''),
+    requirements: String(row.requirements ?? ''),
+    qualityStandards: String(row.quality_standards ?? ''),
+    completionCriteria: String(row.completion_criteria ?? ''),
+    comparisonGroupKey: typeof row.comparison_group_key === 'string' ? row.comparison_group_key : undefined,
+    assignmentScope: (row.assignment_scope as CompetitiveGoalRecord['assignmentScope']) || 'individual',
+    structureId: typeof row.structure_id === 'string' ? row.structure_id : undefined,
+    deadlineAt: toIso(row.deadline_at),
+    distributionMode: (row.distribution_mode as CompetitiveGoalRecord['distributionMode']) || 'individual',
+    scoring: {
+      qualityWeightPct: toNum(row.quality_weight_pct, 50),
+      speedWeightPct: toNum(row.speed_weight_pct, 25),
+      deadlineWeightPct: toNum(row.deadline_weight_pct, 25),
+      baseCoins: toNum(row.base_coins, 0),
+      maxQualityBonusCoins: toNum(row.max_quality_bonus_coins, 0),
+      maxSpeedBonusCoins: toNum(row.max_speed_bonus_coins, 0),
+      deadlineBonusCoins: toNum(row.deadline_bonus_coins, 0),
+      rank1BonusCoins: toNum(row.rank_1_bonus_coins, 0),
+      rank2BonusCoins: toNum(row.rank_2_bonus_coins, 0),
+      rank3BonusCoins: toNum(row.rank_3_bonus_coins, 0),
+      minQualityForSpeedBonus: toNum(row.min_quality_for_speed_bonus, 70),
+      expectedDurationSeconds: toNumOpt(row.expected_duration_seconds),
+    },
+    allowPause: row.allow_pause !== false,
+    status: (row.status as CompetitiveGoalRecord['status']) || 'active',
+    createdById: String(row.created_by_id),
+    createdByName: String(row.created_by_name),
+    createdAt: toIso(row.created_at),
+    updatedAt: toIso(row.updated_at ?? row.created_at),
+  };
+}
+
+export function rowToCompetitiveGoalAssignment(row: PgRow): CompetitiveGoalAssignmentRecord {
+  return {
+    id: String(row.id),
+    organizationId: String(row.organization_id),
+    goalId: String(row.goal_id),
+    userId: String(row.user_id),
+    userName: String(row.user_name),
+    structureId: typeof row.structure_id === 'string' ? row.structure_id : undefined,
+    structureName: typeof row.structure_name === 'string' ? row.structure_name : undefined,
+    status: (row.status as CompetitiveGoalAssignmentRecord['status']) || 'assigned',
+    assignedAt: toIso(row.assigned_at ?? row.created_at),
+    startedAt: toIsoOpt(row.started_at),
+    pausedAt: toIsoOpt(row.paused_at),
+    submittedAt: toIsoOpt(row.submitted_at),
+    reviewedAt: toIsoOpt(row.reviewed_at),
+    completedAt: toIsoOpt(row.completed_at),
+    totalElapsedSeconds: toNum(row.total_elapsed_seconds, 0),
+    totalPausedSeconds: toNum(row.total_paused_seconds, 0),
+    activeWorkingSeconds: toNum(row.active_working_seconds, 0),
+    isLate: typeof row.is_late === 'boolean' ? row.is_late : undefined,
+    submissionNote: typeof row.submission_note === 'string' ? row.submission_note : undefined,
+    submissionCount: toNum(row.submission_count, 0),
+    qualityScore: toNumOpt(row.quality_score),
+    speedScore: toNumOpt(row.speed_score),
+    deadlineScore: toNumOpt(row.deadline_score),
+    finalPerformanceScore: toNumOpt(row.final_performance_score),
+    rankPosition: toNumOpt(row.rank_position),
+    baseCoinsAwarded: toNum(row.base_coins_awarded, 0),
+    qualityBonusAwarded: toNum(row.quality_bonus_awarded, 0),
+    speedBonusAwarded: toNum(row.speed_bonus_awarded, 0),
+    deadlineBonusAwarded: toNum(row.deadline_bonus_awarded, 0),
+    rankingBonusAwarded: toNum(row.ranking_bonus_awarded, 0),
+    coinsAwarded: toNum(row.coins_awarded, 0),
+    rewardIssued: Boolean(row.reward_issued),
+    rewardTransactionId: typeof row.reward_transaction_id === 'string' ? row.reward_transaction_id : undefined,
+    reviewedById: typeof row.reviewed_by_id === 'string' ? row.reviewed_by_id : undefined,
+    reviewedByName: typeof row.reviewed_by_name === 'string' ? row.reviewed_by_name : undefined,
+    reviewerNotes: typeof row.reviewer_notes === 'string' ? row.reviewer_notes : undefined,
+    createdAt: toIso(row.created_at),
+    updatedAt: toIso(row.updated_at ?? row.created_at),
+  };
+}
+
+export function rowToCompetitiveGoalPausePeriod(row: PgRow): CompetitiveGoalPausePeriodRecord {
+  return {
+    id: String(row.id),
+    organizationId: String(row.organization_id),
+    assignmentId: String(row.assignment_id),
+    goalId: String(row.goal_id),
+    userId: String(row.user_id),
+    pausedAt: toIso(row.paused_at),
+    resumedAt: toIsoOpt(row.resumed_at),
+    durationSeconds: toNumOpt(row.duration_seconds),
+    reason: typeof row.reason === 'string' ? row.reason : undefined,
+    createdAt: toIso(row.created_at),
+  };
+}
+
+export function rowToCompetitiveGoalSubmission(row: PgRow): CompetitiveGoalSubmissionRecord {
+  return {
+    id: String(row.id),
+    organizationId: String(row.organization_id),
+    assignmentId: String(row.assignment_id),
+    goalId: String(row.goal_id),
+    userId: String(row.user_id),
+    attemptNumber: toNum(row.attempt_number, 1),
+    submittedAt: toIso(row.submitted_at),
+    elapsedSecondsAtSubmit: toNum(row.elapsed_seconds_at_submit, 0),
+    activeSecondsAtSubmit: toNum(row.active_seconds_at_submit, 0),
+    isLate: Boolean(row.is_late),
+    note: String(row.note ?? ''),
+    evidenceUrl: typeof row.evidence_url === 'string' ? row.evidence_url : undefined,
+    reviewDecision: typeof row.review_decision === 'string'
+      ? (row.review_decision as CompetitiveGoalSubmissionRecord['reviewDecision'])
+      : undefined,
+    qualityScore: toNumOpt(row.quality_score),
+    reviewerId: typeof row.reviewer_id === 'string' ? row.reviewer_id : undefined,
+    reviewerName: typeof row.reviewer_name === 'string' ? row.reviewer_name : undefined,
+    reviewerNotes: typeof row.reviewer_notes === 'string' ? row.reviewer_notes : undefined,
+    reviewedAt: toIsoOpt(row.reviewed_at),
+  };
+}
+
+export function rowToCompetitiveGoalRewardAward(row: PgRow): CompetitiveGoalRewardAwardRecord {
+  return {
+    id: String(row.id),
+    organizationId: String(row.organization_id),
+    assignmentId: String(row.assignment_id),
+    goalId: String(row.goal_id),
+    userId: String(row.user_id),
+    ledgerTransactionId: String(row.ledger_transaction_id),
+    baseCoins: toNum(row.base_coins, 0),
+    qualityBonusCoins: toNum(row.quality_bonus_coins, 0),
+    speedBonusCoins: toNum(row.speed_bonus_coins, 0),
+    deadlineBonusCoins: toNum(row.deadline_bonus_coins, 0),
+    rankingBonusCoins: toNum(row.ranking_bonus_coins, 0),
+    totalCoins: toNum(row.total_coins, 0),
+    qualityScore: toNum(row.quality_score, 0),
+    speedScore: toNum(row.speed_score, 0),
+    deadlineScore: toNum(row.deadline_score, 0),
+    finalPerformanceScore: toNum(row.final_performance_score, 0),
+    rankPosition: toNumOpt(row.rank_position),
+    awardKind: (row.award_kind as CompetitiveGoalRewardAwardRecord['awardKind']) || 'initial',
+    approvedById: String(row.approved_by_id),
+    approvedByName: String(row.approved_by_name),
+    reason: String(row.reason ?? ''),
+    awardedAt: toIso(row.awarded_at),
+  };
+}
+
+// ============================================================================
+// Migration 018: Business ROI, Smart Notifications & Performance Forecast
+// ============================================================================
+
+export function rowToBusinessRoiAssumptions(row: PgRow): BusinessRoiAssumptionsRecord {
+  return {
+    organizationId: String(row.organization_id),
+    currency: String(row.currency ?? 'USD'),
+    estimatedValuePerCompletedGoal:
+      row.estimated_value_per_completed_goal === null || row.estimated_value_per_completed_goal === undefined
+        ? null
+        : toNum(row.estimated_value_per_completed_goal, 0),
+    hourlyLaborValue:
+      row.hourly_labor_value === null || row.hourly_labor_value === undefined
+        ? null
+        : toNum(row.hourly_labor_value, 0),
+    monthlyOperationalCost: toNum(row.monthly_operational_cost, 0),
+    monthlyRewardCostOverride:
+      row.monthly_reward_cost_override === null || row.monthly_reward_cost_override === undefined
+        ? null
+        : toNum(row.monthly_reward_cost_override, 0),
+    monthlySubscriptionCostOverride:
+      row.monthly_subscription_cost_override === null || row.monthly_subscription_cost_override === undefined
+        ? null
+        : toNum(row.monthly_subscription_cost_override, 0),
+    notes: String(row.notes ?? ''),
+    updatedById: String(row.updated_by_id),
+    updatedByName: String(row.updated_by_name),
+    updatedAt: toIso(row.updated_at),
+  };
+}
+
+export function rowToNotificationPreference(row: PgRow): NotificationPreferenceRecord {
+  return {
+    userId: String(row.user_id),
+    organizationId: String(row.organization_id),
+    inAppEnabled: row.in_app_enabled !== false,
+    emailEnabled: Boolean(row.email_enabled),
+    pushEnabled: Boolean(row.push_enabled),
+    quietHoursStart: typeof row.quiet_hours_start === 'string' ? row.quiet_hours_start : null,
+    quietHoursEnd: typeof row.quiet_hours_end === 'string' ? row.quiet_hours_end : null,
+    disabledEventTypes: toArr<SmartNotificationEventType>(row.disabled_event_types, []),
+    updatedAt: toIso(row.updated_at),
+  };
+}
+
+export function rowToSmartNotification(row: PgRow): SmartNotificationRecord {
+  return {
+    id: String(row.id),
+    organizationId: String(row.organization_id),
+    userId: String(row.user_id),
+    recipientRole: String(row.recipient_role),
+    eventType: row.event_type as SmartNotificationEventType,
+    category: (row.category as SmartNotificationRecord['category']) || 'system',
+    severity: (row.severity as SmartNotificationRecord['severity']) || 'info',
+    title: String(row.title),
+    message: String(row.message),
+    actionRoute: typeof row.action_route === 'string' ? row.action_route : undefined,
+    entityType: typeof row.entity_type === 'string' ? row.entity_type : undefined,
+    entityId: typeof row.entity_id === 'string' ? row.entity_id : undefined,
+    essential: Boolean(row.essential),
+    dedupKey: String(row.dedup_key),
+    channelInApp: row.channel_in_app !== false,
+    channelEmailStatus:
+      (row.channel_email_status as SmartNotificationRecord['channelEmailStatus']) || 'disabled',
+    channelPushStatus:
+      (row.channel_push_status as SmartNotificationRecord['channelPushStatus']) || 'disabled',
+    senderId: typeof row.sender_id === 'string' ? row.sender_id : undefined,
+    senderName: typeof row.sender_name === 'string' ? row.sender_name : undefined,
+    isRead: Boolean(row.is_read),
+    readAt: toIsoOpt(row.read_at),
+    createdAt: toIso(row.created_at),
+  };
+}
+
+export function rowToPerformanceTarget(row: PgRow): PerformanceTargetRecord {
+  return {
+    id: String(row.id),
+    organizationId: String(row.organization_id),
+    structureId: typeof row.structure_id === 'string' ? row.structure_id : undefined,
+    periodType: (row.period_type as PerformanceTargetRecord['periodType']) || 'monthly',
+    periodKey: String(row.period_key),
+    targetCompletionRatePct: toNum(row.target_completion_rate_pct, 0),
+    targetCompletedGoals: toNum(row.target_completed_goals, 0),
+    updatedById: String(row.updated_by_id),
+    updatedByName: String(row.updated_by_name),
+    updatedAt: toIso(row.updated_at),
   };
 }

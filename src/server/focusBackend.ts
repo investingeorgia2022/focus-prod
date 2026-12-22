@@ -199,10 +199,10 @@ const VALID_APP_ROLES = new Set<AppRole>([
 ]);
 
 const STANDARD_SESSION_TTL_SECONDS = 60 * 60 * 8; // 8 hours when Remember Me is disabled
-const REMEMBER_ME_SLIDING_TTL_SECONDS = 60 * 60 * 24 * 14; // 14-day sliding window when Remember Me is enabled
-const REMEMBER_ME_MAX_ABSOLUTE_TTL_SECONDS = 60 * 60 * 24 * 30; // 30-day hard cap
-const ROOT_REMEMBER_ME_SLIDING_TTL_SECONDS = 60 * 60 * 24 * 7; // Stricter 7-day sliding window for Root Platform Owner
-const ROOT_REMEMBER_ME_MAX_ABSOLUTE_TTL_SECONDS = 60 * 60 * 24 * 14; // Stricter 14-day hard cap for Root Platform Owner
+export const REMEMBER_ME_SLIDING_TTL_SECONDS = 60 * 60 * 24 * 14; // 14-day sliding window when Remember Me is enabled
+export const REMEMBER_ME_MAX_ABSOLUTE_TTL_SECONDS = 60 * 60 * 24 * 30; // 30-day hard cap
+export const ROOT_REMEMBER_ME_SLIDING_TTL_SECONDS = 60 * 60 * 24 * 7; // Stricter 7-day sliding window for Root Platform Owner
+export const ROOT_REMEMBER_ME_MAX_ABSOLUTE_TTL_SECONDS = 60 * 60 * 24 * 14; // Stricter 14-day hard cap for Root Platform Owner
 const SESSION_RENEWAL_MIN_INTERVAL_MS = 60 * 60 * 1000; // Refresh sliding expiry at most once per hour
 const ONLINE_ACTIVITY_WINDOW_MS = 15 * 60 * 1000; // Active session heartbeat window for real-time online employee count
 const SESSION_TOUCH_PERSIST_INTERVAL_MS = 60 * 1000; // Throttle disk lastSeenAt persistence to 1/min per session

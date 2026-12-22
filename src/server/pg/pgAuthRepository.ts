@@ -17,10 +17,7 @@ import {
   verifyPassword,
   verifyTotpCode,
 } from '../authCrypto.ts';
-import {
-  DEFAULT_PLATFORM_PLANS,
-  getEffectivePlanCatalog,
-} from '../entitlementEngine.ts';
+import { buildDefaultPlatformPlans } from '../entitlementEngine.ts';
 import {
   ApiHttpError,
   FocusBackendService,
@@ -32,7 +29,7 @@ import {
   REMEMBER_ME_MAX_ABSOLUTE_TTL_SECONDS,
   REMEMBER_ME_SLIDING_TTL_SECONDS,
 } from '../focusBackend.ts';
-import { buildPlatformEmailMessage } from '../emailService.ts';
+import type { TransactionalEmailType } from '../emailService.ts';
 import type { AppDomain, AppRole, PlatformPlanConfigRecord } from '../types.ts';
 import type { PgRelationalContext } from './pgContext.ts';
 import {
@@ -68,7 +65,7 @@ export class PgAuthRepository {
 
   private async dispatchEmail(
     to: string,
-    type: Parameters<typeof buildPlatformEmailMessage>[0]['type'],
+    type: TransactionalEmailType,
     variables: Record<string, string>
   ) {
     if (this.emailDispatcher) {
@@ -173,7 +170,7 @@ export class PgAuthRepository {
         })
       );
       if (db.platformPlans.length === 0) {
-        db.platformPlans = DEFAULT_PLATFORM_PLANS as PlatformPlanConfigRecord[];
+        db.platformPlans = buildDefaultPlatformPlans() as PlatformPlanConfigRecord[];
       }
 
       return {
@@ -187,7 +184,7 @@ export class PgAuthRepository {
           trialDefaultPlanTier: settings.trialDefaultPlanTier,
           trialSeatLimit: settings.trialSeatLimit,
         },
-        plans: getEffectivePlanCatalog(db),
+        plans: db.platformPlans.length > 0 ? db.platformPlans : buildDefaultPlatformPlans(),
         organizations: orgs.map(({ matched: _m, ...rest }) => rest),
         previewAccounts: [],
       };
@@ -716,7 +713,7 @@ export class PgAuthRepository {
     });
     return {
       sent: true,
-      deliveryMode: delivery.deliveryMode,
+      deliveryMode: delivery.status,
       ...(process.env.NODE_ENV !== 'production' ? { verificationToken } : {}),
     };
   }
@@ -757,11 +754,11 @@ export class PgAuthRepository {
 
     let deliveryMode: string = 'disabled';
     if (res.rows[0]?.out_issued) {
-      const delivery = await this.dispatchEmail(email, 'password_reset', {
+      const delivery = await this.dispatchEmail(email, 'password_recovery', {
         recoveryCode,
         expiresMinutes: '20',
       });
-      deliveryMode = delivery.deliveryMode;
+      deliveryMode = delivery.status;
     }
 
     return {

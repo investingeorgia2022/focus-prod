@@ -4,6 +4,7 @@ import { ApiHttpError } from '../focusBackend.ts';
 import {
   redactPostgresUri,
   resolvePostgresSslConfig,
+  stripConnectionStringSslParams,
   type PostgresPoolLike,
 } from '../pgPersistentStore.ts';
 import type { AppDomain, AppRole } from '../types.ts';
@@ -174,7 +175,7 @@ export class PgRelationalContext {
     const pgMod = await import('pg');
     const PoolCtor = pgMod.Pool as unknown as new (config: Record<string, unknown>) => PgPoolType & PostgresPoolLike;
     const pool = new PoolCtor({
-      connectionString: cleanUri,
+      connectionString: stripConnectionStringSslParams(cleanUri),
       ssl: resolvePostgresSslConfig(cleanUri),
       max: Math.max(2, Math.min(50, Number(process.env.PG_POOL_MAX ?? 12) || 12)),
       idleTimeoutMillis: 30_000,
@@ -193,7 +194,7 @@ export class PgRelationalContext {
 
   async query<T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<PgQueryResult<T>> {
     try {
-      return (await this.pool.query(sql, params)) as PgQueryResult<T>;
+      return (await this.pool.query(sql, params)) as unknown as PgQueryResult<T>;
     } catch (err) {
       throw mapPgErrorToApi(err);
     }
