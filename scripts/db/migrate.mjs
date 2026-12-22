@@ -115,6 +115,73 @@ export function getMigrationConnectionString(env = process.env) {
   return trimmed;
 }
 
+const MIGRATION_SSL_QUERY_PARAMS = new Set([
+  'ssl',
+  'sslmode',
+  'sslrootcert',
+  'sslcert',
+  'sslkey',
+  'uselibpqcompat',
+]);
+
+export function stripMigrationSslParams(rawUri) {
+  const hashIdx = rawUri.indexOf('#');
+  const fragment = hashIdx >= 0 ? rawUri.slice(hashIdx) : '';
+  const withoutHash = hashIdx >= 0 ? rawUri.slice(0, hashIdx) : rawUri;
+  const queryIdx = withoutHash.indexOf('?');
+  if (queryIdx < 0) return rawUri;
+
+  const base = withoutHash.slice(0, queryIdx);
+  const query = withoutHash.slice(queryIdx + 1);
+  if (!query) return `${base}${fragment}`;
+
+  const kept = [];
+  for (const part of query.split('&')) {
+    if (!part) continue;
+    const eqIdx = part.indexOf('=');
+    const rawKey = eqIdx >= 0 ? part.slice(0, eqIdx) : part;
+    let decodedKey = rawKey;
+    try {
+      decodedKey = decodeURIComponent(rawKey);
+    } catch {
+      // Keep original key
+    }
+    if (!MIGRATION_SSL_QUERY_PARAMS.has(decodedKey.trim().toLowerCase())) {
+      kept.push(part);
+    }
+  }
+  return kept.length > 0 ? `${base}?${kept.join('&')}${fragment}` : `${base}${fragment}`;
+}
+
+function normalizePemCertificate(raw) {
+  let trimmed = String(raw).trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    trimmed = trimmed.slice(1, -1).trim();
+  }
+  return trimmed.replace(/\\n/g, '\n').replace(/\r\n/g, '\n');
+}
+
+function resolveMigrationSslCa(parsed, env) {
+  if (env?.DATABASE_SSL_CA && String(env.DATABASE_SSL_CA).trim()) {
+    return normalizePemCertificate(env.DATABASE_SSL_CA);
+  }
+  const caPath = String(
+    env?.DATABASE_SSL_CA_PATH || env?.PGSSLROOTCERT || parsed.searchParams.get('sslrootcert') || ''
+  ).trim();
+  if (caPath && caPath.toLowerCase() !== 'system') {
+    if (!fs.existsSync(caPath)) {
+      throw new Error(
+        `SSL CA certificate file not found at "${caPath}". Check DATABASE_SSL_CA_PATH, PGSSLROOTCERT, or sslrootcert.`
+      );
+    }
+    return normalizePemCertificate(fs.readFileSync(caPath, 'utf8'));
+  }
+  return undefined;
+}
+
 /**
  * Enforces TLS verification for remote PostgreSQL hosts while allowing local
  * Auth Proxy / loopback connections when explicitly loopback or socket-based.
@@ -130,7 +197,9 @@ export function resolveMigrationSslConfig(connectionString, env = process.env) {
   const host = parsed.searchParams.get('host') || parsed.hostname || '';
   const isLocal = isLoopbackOrSocketHost(host);
   const sslMode = (parsed.searchParams.get('sslmode') || env?.PGSSLMODE || '').trim().toLowerCase();
-  const envSslDisable = String(env?.DATABASE_SSL || '').trim().toLowerCase() === 'false';
+  const envSsl = String(env?.DATABASE_SSL || '').trim().toLowerCase();
+  const envSslDisable = envSsl === 'false';
+  const ca = resolveMigrationSslCa(parsed, env);
 
   if (!isLocal) {
     if (sslMode === 'disable' || sslMode === 'allow' || envSslDisable) {
@@ -138,12 +207,20 @@ export function resolveMigrationSslConfig(connectionString, env = process.env) {
         `Security error: TLS/SSL cannot be disabled for non-local migration host "${host}" (${redactConnectionString(connectionString)}).`
       );
     }
-    const ca = env?.DATABASE_SSL_CA ? String(env.DATABASE_SSL_CA).replace(/\\n/g, '\n') : undefined;
+    const explicitVerify = sslMode === 'verify-ca' || sslMode === 'verify-full';
+    const explicitNoVerify =
+      !explicitVerify &&
+      (envSsl === 'no-verify' ||
+        String(env?.DATABASE_SSL_REJECT_UNAUTHORIZED || '').trim().toLowerCase() === 'false' ||
+        sslMode === 'no-verify');
+
+    if (explicitNoVerify) {
+      return ca ? { rejectUnauthorized: false, ca } : { rejectUnauthorized: false };
+    }
     return ca ? { rejectUnauthorized: true, ca } : { rejectUnauthorized: true };
   }
 
-  if (sslMode === 'require' || sslMode === 'verify-ca' || sslMode === 'verify-full') {
-    const ca = env?.DATABASE_SSL_CA ? String(env.DATABASE_SSL_CA).replace(/\\n/g, '\n') : undefined;
+  if (sslMode === 'require' || sslMode === 'verify-ca' || sslMode === 'verify-full' || envSsl === 'true') {
     return ca ? { rejectUnauthorized: true, ca } : { rejectUnauthorized: true };
   }
 
@@ -163,7 +240,7 @@ export function buildMigrationPoolConfig(connectionString, env = process.env) {
   );
 
   return {
-    connectionString,
+    connectionString: stripMigrationSslParams(connectionString),
     max: 1,
     ssl: resolveMigrationSslConfig(connectionString, env),
     statement_timeout: statementTimeoutMs,
