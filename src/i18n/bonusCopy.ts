@@ -611,7 +611,7 @@ export const BONUS_COPY: Record<Locale, BonusCopyDictionary> = {
       },
       dataSources: {
         manual: 'Verified Manual Entry',
-        focus_sessions: 'Verified FOCUS Sessions',
+        focus_sessions: 'Verified Focus Sessions',
         qualitative_review: 'Qualitative Reviewer Rubric',
         external_verified: 'Verified External Report',
       },
@@ -977,7 +977,7 @@ export const BONUS_COPY: Record<Locale, BonusCopyDictionary> = {
       },
       dataSources: {
         manual: 'הזנה ידנית מאומתת',
-        focus_sessions: 'מפגשי FOCUS מאומתים',
+        focus_sessions: 'מפגשי מיקוד מאומתים',
         qualitative_review: 'מחוון הערכה איכותית',
         external_verified: 'דוח חיצוני מאומת',
       },
@@ -1343,7 +1343,7 @@ export const BONUS_COPY: Record<Locale, BonusCopyDictionary> = {
       },
       dataSources: {
         manual: 'ხელით დადასტურებული',
-        focus_sessions: 'FOCUS სესიები',
+        focus_sessions: 'ფოკუს სესიები',
         qualitative_review: 'ხარისხობრივი შეფასება',
         external_verified: 'გარე ანგარიში',
       },

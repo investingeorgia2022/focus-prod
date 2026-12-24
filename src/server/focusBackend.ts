@@ -348,7 +348,7 @@ function assertOrgEntitlementInDb(
       customMessage ??
         (isLocked
           ? `Your organization subscription is ${snap.subscriptionStatus}; this feature is locked until billing is restored.`
-          : `This feature requires a higher FOCUS Rewards plan than ${snap.planName}.`)
+          : `This feature requires a higher VANTA plan than ${snap.planName}.`)
     );
   }
   return snap;
@@ -389,7 +389,7 @@ function assertSeatLimitWithinPlanInDb(
     throw new ApiHttpError(
       403,
       'SEAT_EXPANSION_REQUIRES_ENTERPRISE',
-      `${planDef.name} supports up to ${maxWithoutExpansion} employee seats. Upgrade to FOCUS Enterprise for 350+ seats and authorized paid seat expansion.`
+      `${planDef.name} supports up to ${maxWithoutExpansion} employee seats. Upgrade to VANTA Enterprise for 350+ seats and authorized paid seat expansion.`
     );
   }
   const additionalSeats = planDef.allowsAdditionalSeats
@@ -2779,7 +2779,7 @@ export class FocusBackendService {
             id: rootOrgId,
             domain: 'work',
             ageGroupTier: 'university_adult',
-            name: 'FOCUS Platform Governance',
+            name: 'VANTA Platform Governance',
             tagline: 'Root Platform Administration Anchor',
             countryCode: 'US',
             currency: 'USD',
@@ -2893,7 +2893,7 @@ export class FocusBackendService {
           officialRootOwnerEmail: configuredRootEmail,
           officialRootOwnerName: OFFICIAL_ROOT_PLATFORM_OWNER_NAME,
           officialRootOwnerIdentificationCode: OFFICIAL_ROOT_PLATFORM_OWNER_IDENTIFICATION_CODE,
-          platformName: 'FOCUS Rewards Enterprise',
+          platformName: 'VANTA Enterprise',
           supportEmail: rootUser?.email ?? configuredRootEmail,
           allowAdditionalSuperAdmins: true,
           requireStepUpForSensitiveActions: true,
@@ -3760,7 +3760,7 @@ export class FocusBackendService {
             displayName: u.displayName,
             organizationName:
               orgById.get(u.organizationId)?.name ??
-              (u.domain === 'platform' ? 'Global FOCUS Governance' : 'Business Workspace'),
+              (u.domain === 'platform' ? 'Global VANTA Governance' : 'Business Workspace'),
             email: u.email,
           }))
       : [];
@@ -3966,7 +3966,7 @@ export class FocusBackendService {
           officialRootOwnerEmail: officialEmail,
           officialRootOwnerName: OFFICIAL_ROOT_PLATFORM_OWNER_NAME,
           officialRootOwnerIdentificationCode: OFFICIAL_ROOT_PLATFORM_OWNER_IDENTIFICATION_CODE,
-          platformName: 'FOCUS Rewards Enterprise',
+          platformName: 'VANTA Enterprise',
           supportEmail: adminUser.email,
           allowAdditionalSuperAdmins: true,
           requireStepUpForSensitiveActions: true,
@@ -4749,7 +4749,7 @@ export class FocusBackendService {
         email: user.email,
         displayName: user.displayName,
         code,
-        platformName: db.platformSettings?.platformName ?? 'FOCUS Rewards',
+        platformName: db.platformSettings?.platformName ?? 'VANTA',
       };
     });
 
@@ -4853,7 +4853,7 @@ export class FocusBackendService {
         user.id,
         user.organizationId,
         'Password Updated',
-        'Your FOCUS account password was updated and all prior sessions were signed out.',
+        'Your VANTA account password was updated and all prior sessions were signed out.',
         'system'
       );
       appendAudit(
@@ -6917,7 +6917,7 @@ export class FocusBackendService {
           'focus_coins_standard',
           user,
           'api_guard',
-          'FocusCoins redemption requires an active FOCUS Rewards subscription.'
+          'FocusCoins redemption requires an active VANTA subscription.'
         );
       }
       const entSnap = org ? evaluateOrganizationEntitlements(db, org, nowMs) : null;
@@ -7017,7 +7017,7 @@ export class FocusBackendService {
       const user = db.users.find((u) => u.id === userId);
       if (!user) throw new ApiHttpError(404, 'USER_NOT_FOUND', 'User not found.');
       if (user.domain !== 'work' && user.role !== 'platform:platform_admin') {
-        throw new ApiHttpError(403, 'WORK_ONLY', 'Customer loyalty check-in is exclusive to FOCUS Rewards.');
+        throw new ApiHttpError(403, 'WORK_ONLY', 'Customer loyalty check-in is exclusive to VANTA.');
       }
       const bonus = 20;
       user.coinsBalance += bonus;
@@ -7232,7 +7232,7 @@ export class FocusBackendService {
             'multi_branch_hierarchy',
             actor,
             'team_guard',
-            'Multi-branch hierarchy structures require FOCUS Enterprise.'
+            'Multi-branch hierarchy structures require VANTA Enterprise.'
           );
         } else if (input.structureType === 'department') {
           assertOrgEntitlementInDb(
@@ -7241,7 +7241,7 @@ export class FocusBackendService {
             'unlimited_teams_departments',
             actor,
             'team_guard',
-            'Department hierarchy structures require FOCUS Growth or Enterprise.'
+            'Department hierarchy structures require VANTA Growth or Enterprise.'
           );
         }
         const entSnap = assertOrgEntitlementInDb(db, org, 'focus_coins_standard', actor, 'team_guard');
@@ -7260,7 +7260,7 @@ export class FocusBackendService {
             throw new ApiHttpError(
               403,
               'TEAM_LIMIT_REACHED',
-              `${entSnap.planName} supports up to ${entSnap.maxTeams} teams. Upgrade to FOCUS Growth or Enterprise for unlimited teams and departments.`
+              `${entSnap.planName} supports up to ${entSnap.maxTeams} teams. Upgrade to VANTA Growth or Enterprise for unlimited teams and departments.`
             );
           }
         }
@@ -7365,7 +7365,7 @@ export class FocusBackendService {
             'multi_branch_hierarchy',
             actor,
             'team_guard',
-            'Multi-branch hierarchy structures require FOCUS Enterprise.'
+            'Multi-branch hierarchy structures require VANTA Enterprise.'
           );
         } else if (patch.structureType === 'department') {
           assertOrgEntitlementInDb(
@@ -7374,7 +7374,7 @@ export class FocusBackendService {
             'unlimited_teams_departments',
             actor,
             'team_guard',
-            'Department hierarchy structures require FOCUS Growth or Enterprise.'
+            'Department hierarchy structures require VANTA Growth or Enterprise.'
           );
         }
       }
@@ -7590,7 +7590,7 @@ export class FocusBackendService {
           'customized_rewards_catalog',
           actor,
           'api_guard',
-          'Creating custom rewards or employer benefits requires FOCUS Growth or Enterprise.'
+          'Creating custom rewards or employer benefits requires VANTA Growth or Enterprise.'
         );
       }
 
@@ -7758,7 +7758,7 @@ export class FocusBackendService {
           'customized_rewards_catalog',
           actor,
           'api_guard',
-          'Customizing store rewards or employer benefits requires FOCUS Growth or Enterprise.'
+          'Customizing store rewards or employer benefits requires VANTA Growth or Enterprise.'
         );
       }
 
@@ -8018,7 +8018,7 @@ export class FocusBackendService {
           'customized_rewards_catalog',
           actor,
           'api_guard',
-          'Replacing catalog rewards requires FOCUS Growth or Enterprise.'
+          'Replacing catalog rewards requires VANTA Growth or Enterprise.'
         );
       }
 
@@ -8122,7 +8122,7 @@ export class FocusBackendService {
           'customized_rewards_catalog',
           actor,
           'api_guard',
-          'Bulk store catalog management requires FOCUS Growth or Enterprise.'
+          'Bulk store catalog management requires VANTA Growth or Enterprise.'
         );
       }
       const targets = db.storeItems.filter((item) => cleanIds.includes(item.id));
@@ -8198,7 +8198,7 @@ export class FocusBackendService {
           'customized_rewards_catalog',
           actor,
           'api_guard',
-          'Removing store catalog items requires FOCUS Growth or Enterprise.'
+          'Removing store catalog items requires VANTA Growth or Enterprise.'
         );
       }
       const hasHistoricalRedemptions = db.redemptions.some(
@@ -8260,7 +8260,7 @@ export class FocusBackendService {
           'customized_rewards_catalog',
           actor,
           'api_guard',
-          'Approving custom employer benefits requires FOCUS Growth or Enterprise.'
+          'Approving custom employer benefits requires VANTA Growth or Enterprise.'
         );
       }
       const nowIso = new Date().toISOString();
@@ -8336,7 +8336,7 @@ export class FocusBackendService {
           'customized_rewards_catalog',
           actor,
           'api_guard',
-          'Custom reward categories require FOCUS Growth or Enterprise.'
+          'Custom reward categories require VANTA Growth or Enterprise.'
         );
       }
       const existing = this.ensureOrgRewardCategoriesInDb(db, orgId);
@@ -8421,7 +8421,7 @@ export class FocusBackendService {
           'customized_rewards_catalog',
           actor,
           'api_guard',
-          'Updating custom reward categories requires FOCUS Growth or Enterprise.'
+          'Updating custom reward categories requires VANTA Growth or Enterprise.'
         );
       }
       const oldName = cat.name;
@@ -8491,7 +8491,7 @@ export class FocusBackendService {
           'customized_rewards_catalog',
           actor,
           'api_guard',
-          'Deleting custom reward categories requires FOCUS Growth or Enterprise.'
+          'Deleting custom reward categories requires VANTA Growth or Enterprise.'
         );
       }
       const referenced = db.storeItems.some(
@@ -8744,7 +8744,7 @@ export class FocusBackendService {
         'full_analytics_center',
         actor,
         'api_guard',
-        'Corporate benefits analytics requires FOCUS Growth or Enterprise.'
+        'Corporate benefits analytics requires VANTA Growth or Enterprise.'
       );
     }
 
@@ -9732,7 +9732,7 @@ export class FocusBackendService {
             'monthly_coin_budgets',
             actor,
             'api_guard',
-            'Monthly coin and reward budgets require FOCUS Growth or Enterprise.'
+            'Monthly coin and reward budgets require VANTA Growth or Enterprise.'
           );
         }
         const curBudget = org.rewardBudget ?? {
@@ -10512,7 +10512,7 @@ export class FocusBackendService {
           recordEntitlementViolationInDb(db, {
             org,
             affectedFeature: 'full_analytics_center',
-            expectedEntitlement: 'FOCUS Growth or Enterprise for monthly/quarterly/custom analytics ranges',
+            expectedEntitlement: 'VANTA Growth or Enterprise for monthly/quarterly/custom analytics ranges',
             actualAttemptOrDiscrepancy: `Blocked analytics range "${filters.preset ?? 'custom'}" on ${entSnap.planName}`,
             severity: 'violation',
             detectionSource: 'api_guard',
@@ -10521,14 +10521,14 @@ export class FocusBackendService {
           throw new ApiHttpError(
             403,
             'FEATURE_NOT_INCLUDED',
-            'Extended monthly, quarterly, and custom date-range analytics require FOCUS Growth or Enterprise.'
+            'Extended monthly, quarterly, and custom date-range analytics require VANTA Growth or Enterprise.'
           );
         }
         if (filters.memberUserId && filters.memberUserId !== 'all') {
           recordEntitlementViolationInDb(db, {
             org,
             affectedFeature: 'full_analytics_center',
-            expectedEntitlement: 'FOCUS Growth or Enterprise for per-employee analytics filtering',
+            expectedEntitlement: 'VANTA Growth or Enterprise for per-employee analytics filtering',
             actualAttemptOrDiscrepancy: `Blocked memberUserId analytics filter on ${entSnap.planName}`,
             severity: 'violation',
             detectionSource: 'api_guard',
@@ -10537,7 +10537,7 @@ export class FocusBackendService {
           throw new ApiHttpError(
             403,
             'FEATURE_NOT_INCLUDED',
-            'Per-employee analytics filtering requires FOCUS Growth or Enterprise.'
+            'Per-employee analytics filtering requires VANTA Growth or Enterprise.'
           );
         }
       }
@@ -10556,7 +10556,7 @@ export class FocusBackendService {
             'multi_branch_hierarchy',
             actor,
             'api_guard',
-            'Multi-branch analytics filtering requires FOCUS Enterprise.'
+            'Multi-branch analytics filtering requires VANTA Enterprise.'
           );
         }
       }
@@ -11287,7 +11287,7 @@ export class FocusBackendService {
         'csv_json_exports',
         actor,
         'api_guard',
-        'CSV and JSON operational report exports require FOCUS Growth or Enterprise.'
+        'CSV and JSON operational report exports require VANTA Growth or Enterprise.'
       );
     }
 
@@ -11783,7 +11783,7 @@ export class FocusBackendService {
     const orgName = (input.organizationName ?? '').trim();
     const adminName = (input.adminName ?? '').trim();
     const adminEmail = (input.adminEmail ?? '').trim().toLowerCase();
-    const planName = (input.planName ?? '').trim() || (input.domain === 'school' ? 'FOCUS SCHOOL Institutional' : 'FOCUS Rewards Enterprise');
+    const planName = (input.planName ?? '').trim() || (input.domain === 'school' ? 'VANTA Institutional' : 'VANTA Enterprise');
     const monthlyPriceUsd = Math.max(0, Math.round(Number(input.monthlyPriceUsd) || 0));
     const seatLimit = Math.max(1, Math.min(25_000, Math.round(Number(input.seatLimit) || 50)));
     const safeLogoUrl = sanitizeOrgLogoUrl(input.logoUrl);
@@ -12945,7 +12945,7 @@ export class FocusBackendService {
         adminName: org.adminName ?? 'Organization Administrator',
         contactEmail: org.adminEmail ?? 'admin@business.io',
         contactPhone: org.contactPhone ?? '+1-555-0100',
-        planName: org.subscriptionPlan || 'FOCUS Enterprise',
+        planName: org.subscriptionPlan || 'VANTA Enterprise',
         planTier: 'enterprise',
         billingCycle: 'annual',
         monthlyPriceUsd: org.monthlyPriceEstimate || 899,
@@ -15753,7 +15753,7 @@ export class FocusBackendService {
         domain: 'work',
         ageGroupTier: 'university_adult',
         name: orgName,
-        tagline: (input.tagline ?? '').trim() || 'Enterprise FOCUS Rewards Organization',
+        tagline: (input.tagline ?? '').trim() || 'Enterprise VANTA Organization',
         countryCode: (input.countryCode ?? 'US').trim().toUpperCase().slice(0, 3) || 'US',
         currency: input.currency ?? 'USD',
         timezone: (input.timezone ?? 'UTC').trim() || 'UTC',
@@ -16758,7 +16758,7 @@ export class FocusBackendService {
       const current: PlatformSettingsRecord = db.platformSettings ?? {
         schemaVersion: 2,
         rootSuperAdminUserId: actor.id,
-        platformName: 'FOCUS Rewards Enterprise',
+        platformName: 'VANTA Enterprise',
         supportEmail: actor.email,
         allowAdditionalSuperAdmins: true,
         requireStepUpForSensitiveActions: true,
@@ -19015,13 +19015,13 @@ export class FocusBackendService {
   }> {
     let secret = '';
     let otpauthUri = '';
-    let issuer = 'FOCUS Rewards';
+    let issuer = 'VANTA';
     await this.store.update((db) => {
       const user = db.users.find((u) => u.id === userId);
       if (!user || user.status !== 'active') {
         throw new ApiHttpError(404, 'USER_NOT_FOUND', 'Active user account not found.');
       }
-      issuer = db.platformSettings?.platformName ?? 'FOCUS Rewards';
+      issuer = db.platformSettings?.platformName ?? 'VANTA';
       secret = generateTotpSecret(20);
       otpauthUri = buildTotpUri({
         issuer,
@@ -19095,7 +19095,7 @@ export class FocusBackendService {
       notifyTarget = {
         email: user.email,
         displayName: user.displayName,
-        platformName: db.platformSettings?.platformName ?? 'FOCUS Rewards',
+        platformName: db.platformSettings?.platformName ?? 'VANTA',
       };
     });
 
@@ -19107,7 +19107,7 @@ export class FocusBackendService {
         variables: {
           platformName: target.platformName,
           recipientName: target.displayName,
-          eventSummary: 'TOTP multi-factor authentication was enabled on your FOCUS Rewards account.',
+          eventSummary: 'TOTP multi-factor authentication was enabled on your VANTA account.',
         },
       });
     }
@@ -19159,7 +19159,7 @@ export class FocusBackendService {
       notifyTarget = {
         email: user.email,
         displayName: user.displayName,
-        platformName: db.platformSettings?.platformName ?? 'FOCUS Rewards',
+        platformName: db.platformSettings?.platformName ?? 'VANTA',
       };
     });
 
@@ -19171,7 +19171,7 @@ export class FocusBackendService {
         variables: {
           platformName: target.platformName,
           recipientName: target.displayName,
-          eventSummary: 'TOTP multi-factor authentication was disabled on your FOCUS Rewards account.',
+          eventSummary: 'TOTP multi-factor authentication was disabled on your VANTA account.',
         },
       });
     }
@@ -19218,7 +19218,7 @@ export class FocusBackendService {
         to: user.email,
         displayName: user.displayName,
         token: rawToken,
-        platformName: db.platformSettings?.platformName ?? 'FOCUS Rewards',
+        platformName: db.platformSettings?.platformName ?? 'VANTA',
       };
     });
 
@@ -19330,7 +19330,7 @@ export class FocusBackendService {
 
       const nowMs = Date.now();
       const nowIso = new Date(nowMs).toISOString();
-      const platformName = db.platformSettings?.platformName ?? 'FOCUS Rewards';
+      const platformName = db.platformSettings?.platformName ?? 'VANTA';
       const systemActor: UserAccountRecord =
         db.users.find((u) => u.isRootSuperAdmin) ??
         db.users.find((u) => u.role === 'platform:platform_admin') ??
@@ -19769,7 +19769,7 @@ export class FocusBackendService {
         'enterprise_audit_logs',
         actor,
         'api_guard',
-        'Organization audit logs and change history require FOCUS Enterprise.'
+        'Organization audit logs and change history require VANTA Enterprise.'
       );
     }
 
@@ -19828,7 +19828,7 @@ export class FocusBackendService {
         'enterprise_sla_config',
         actor,
         'api_guard',
-        'Enterprise governance controls (SLA, department budgets, and approval workflows) require FOCUS Enterprise.'
+        'Enterprise governance controls (SLA, department budgets, and approval workflows) require VANTA Enterprise.'
       );
     }
 
@@ -19885,7 +19885,7 @@ export class FocusBackendService {
           'enterprise_sla_config',
           actor,
           'api_guard',
-          'Customized SLA configuration requires FOCUS Enterprise.'
+          'Customized SLA configuration requires VANTA Enterprise.'
         );
       }
 
@@ -19979,7 +19979,7 @@ export class FocusBackendService {
           'enterprise_department_budgets',
           actor,
           'api_guard',
-          'Departmental budget controls require FOCUS Enterprise.'
+          'Departmental budget controls require VANTA Enterprise.'
         );
       }
 
@@ -20082,7 +20082,7 @@ export class FocusBackendService {
           'enterprise_approval_workflows',
           actor,
           'api_guard',
-          'Reward approval queues and workflows require FOCUS Enterprise.'
+          'Reward approval queues and workflows require VANTA Enterprise.'
         );
       }
 
@@ -20201,7 +20201,7 @@ export class FocusBackendService {
           'enterprise_seat_expansion',
           actor,
           'seat_guard',
-          'Authorized paid seat expansion is available exclusively on FOCUS Enterprise.'
+          'Authorized paid seat expansion is available exclusively on VANTA Enterprise.'
         );
       }
 

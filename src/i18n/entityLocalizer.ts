@@ -758,24 +758,24 @@ const ORG_MAP: Record<string, { he: { name: string; tagline: string; plan: strin
     he: {
       name: 'האקדמיה הבינלאומית אורורה',
       tagline: 'הרגלי למידה רגועים, רווחת תלמידים והוקרה חיובית',
-      plan: 'FOCUS SCHOOL מוסדי',
+      plan: 'VANTA מוסדי',
     },
     ka: {
       name: 'Aurora საერთაშორისო აკადემია',
       tagline: 'მშვიდი სწავლის ჩვევები, კეთილდღეობა და პოზიტიური აღიარება',
-      plan: 'FOCUS SCHOOL ინსტიტუციური',
+      plan: 'VANTA ინსტიტუციური',
     },
   },
   'work-meridian': {
     he: {
       name: 'קבוצת מרידיאן קפה וטכנולוגיה',
       tagline: 'תרבות עבודה עמוקה, תמריצי עובדים ומועדון לקוחות',
-      plan: 'FOCUS Rewards ארגוני',
+      plan: 'VANTA ארגוני',
     },
     ka: {
       name: 'Meridian Coffee & Tech ჯგუფი',
       tagline: 'ღრმა მუშაობის კულტურა, გუნდური სტიმულები და ლოიალობა',
-      plan: 'FOCUS Rewards კორპორაციული',
+      plan: 'VANTA კორპორაციული',
     },
   },
 };
@@ -1240,11 +1240,11 @@ export function localizeNotification(
         : `თქვენი ანგარიში მზადაა +${welcomeMsg[1]} FocusCoins ბონუსით.`;
   }
 
-  if (message === 'Your FOCUS account password was successfully updated.') {
+  if (message === 'Your FOCUS account password was successfully updated.' || message === 'Your VANTA account password was successfully updated.') {
     message =
       locale === 'he'
-        ? 'סיסמת חשבון ה-FOCUS שלך עודכנה בהצלחה.'
-        : 'თქვენი FOCUS პაროლი წარმატებით განახლდა.';
+        ? 'סיסמת חשבון ה-VANTA שלך עודכנה בהצלחה.'
+        : 'თქვენი VANTA პაროლი წარმატებით განახლდა.';
   }
 
   return { title, message };

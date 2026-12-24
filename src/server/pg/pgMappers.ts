@@ -150,7 +150,7 @@ export function rowToPlatformSettings(row: PgRow): PlatformSettingsRecord {
       typeof row.official_root_owner_identification_code === 'string'
         ? row.official_root_owner_identification_code
         : 'ioni2010',
-    platformName: typeof row.platform_name === 'string' ? row.platform_name : 'FOCUS Rewards',
+    platformName: typeof row.platform_name === 'string' ? row.platform_name : 'VANTA',
     supportEmail: typeof row.support_email === 'string' ? row.support_email : 'support@focusrewards.com',
     allowAdditionalSuperAdmins: row.allow_additional_super_admins !== false,
     requireStepUpForSensitiveActions: row.require_step_up_for_sensitive_actions !== false,
@@ -207,7 +207,7 @@ export function rowToOrganization(row: PgRow): OrganizationRecord {
     adminEmail: typeof row.admin_email === 'string' ? row.admin_email : undefined,
     contactPhone: typeof row.contact_phone === 'string' ? row.contact_phone : undefined,
     brandAccent: typeof row.brand_accent === 'string' ? row.brand_accent : '#1E3A5F',
-    subscriptionPlan: typeof row.subscription_plan === 'string' ? row.subscription_plan : 'FOCUS Growth',
+    subscriptionPlan: typeof row.subscription_plan === 'string' ? row.subscription_plan : 'VANTA Growth',
     subscriptionStatus: (row.subscription_status as OrganizationRecord['subscriptionStatus']) || 'active',
     seatLimit: toNum(row.seat_limit, 50),
     monthlyPriceEstimate: toNum(row.monthly_price_estimate, 0),

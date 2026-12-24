@@ -195,7 +195,7 @@ export function PricingView() {
       ];
 
   const localizePlanName = (name: string) =>
-    name.replace(/^FOCUS\s+(?:WORK|Rewards)?\s*/i, '');
+    name.replace(/^(?:VANTA|FOCUS)\s+(?:WORK|Rewards)?\s*/i, '');
 
   const localizedPlanFeatures = (tier: SubscriptionPlanTier, defaultFeatures: readonly string[]) => {
     if (isHe) {
@@ -263,10 +263,10 @@ export function PricingView() {
           <div className="max-w-2xl">
             <p className="text-xs font-semibold uppercase tracking-wider text-[#8B6D1B] dark:text-[#FFE26A]">
               {isHe
-                ? 'FOCUS Rewards · רישוי ארגוני B2B'
+                ? 'VANTA · רישוי ארגוני B2B'
                 : isKa
-                ? 'FOCUS Rewards · B2B კორპორაციული ლიცენზირება'
-                : 'FOCUS Rewards · B2B Enterprise Licensing'}
+                ? 'VANTA · B2B კორპორაციული ლიცენზირება'
+                : 'VANTA · B2B Enterprise Licensing'}
             </p>
             <h1 className="font-display mt-2 text-2xl font-bold tracking-tight text-slate-950 [text-wrap:balance] dark:text-[#FFFFFF] sm:text-4xl">
               {isHe

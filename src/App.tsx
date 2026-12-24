@@ -124,10 +124,10 @@ function UnauthenticatedWorkspaceGate({
         <h1 className="font-display mt-4 text-2xl font-bold tracking-tight text-slate-950 dark:text-[#FFFFFF]">
           {setupRequired
             ? isHe
-              ? 'אתחול ראשוני של FOCUS Rewards'
+              ? 'אתחול ראשוני של VANTA'
               : isKa
-              ? 'FOCUS Rewards პლატფორმის საწყისი ინიციალიზაცია'
-              : 'Initialize FOCUS Rewards Platform'
+              ? 'VANTA პლატფორმის საწყისი ინიციალიზაცია'
+              : 'Initialize VANTA Platform'
             : ent.entryPortal.hubTitle}
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-[#A3A3A3]">

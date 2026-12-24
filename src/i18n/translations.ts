@@ -6,13 +6,13 @@ import { UI_COPY_KA } from './uiCopyKa';
 export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
   en: {
     brand: {
-      wordmark: 'FOCUS Rewards',
-      logoPlaceholderNotice: 'FOCUS Rewards Brand Identity',
+      wordmark: 'VANTA',
+      logoPlaceholderNotice: 'VANTA Brand Identity',
     },
     nav: {
       overview: 'Overview',
       school: 'Teams & Operations',
-      work: 'FOCUS Rewards Workspace',
+      work: 'VANTA Workspace',
       languageLabel: 'Language',
       openMenu: 'Open navigation menu',
       closeMenu: 'Close navigation menu',
@@ -21,12 +21,12 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       kicker: 'Enterprise Focus, Engagement & Corporate Rewards Platform',
       headline: 'Built for sustained deep work and workplace engagement.',
       subtitle:
-        'FOCUS Rewards helps companies protect deep-work blocks, support healthy workday recovery, and reward employees with curated corporate perks.',
+        'VANTA helps companies protect deep-work blocks, support healthy workday recovery, and reward employees with curated corporate perks.',
       primaryCtaSchool: 'Open Team Operations',
       primaryCtaWork: 'Open Workspace',
       separationHeading: 'Enterprise Architecture',
       separationSubtitle:
-        'FOCUS Rewards separates individual focus privacy from aggregate manager insights across branches, departments, and teams.',
+        'VANTA separates individual focus privacy from aggregate manager insights across branches, departments, and teams.',
       schoolCard: {
         title: 'Teams & Departments',
         audience: 'Branches · Departments · Teams',
@@ -43,7 +43,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
         cta: 'Open Teams Portal',
       },
       workCard: {
-        title: 'FOCUS Rewards Workspace',
+        title: 'VANTA Workspace',
         audience: 'Organizations · Teams · Employees',
         summary:
           'Dedicated workplace environment for deep focus sessions, team engagement analytics, and curated corporate recognition.',
@@ -65,7 +65,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
         'Full multilingual support with instant switching across English, Hebrew, and Georgian for distributed teams.',
     },
     schoolShell: {
-      productTitle: 'FOCUS Rewards',
+      productTitle: 'VANTA',
       environmentLabel: 'Team Operations Workspace',
       backToOverview: 'Platform Overview',
       switchToWork: 'Workspace Overview',
@@ -82,7 +82,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
         'Dedicated workspace module for department focus operations and recognition.',
       areas: {
         overview: {
-          heading: 'FOCUS Rewards — Executive Overview',
+          heading: 'VANTA — Executive Overview',
           subheading: 'Primary workspace container for company-level summaries and navigation.',
           primarySlot: {
             id: 'org-overview-main',
@@ -204,7 +204,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       },
     },
     workShell: {
-      productTitle: 'FOCUS Rewards',
+      productTitle: 'VANTA',
       environmentLabel: 'Enterprise Workplace Environment',
       backToOverview: 'Platform Overview',
       switchToSchool: 'Team Operations',
@@ -221,7 +221,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
         'Enterprise workplace productivity, team analytics, and corporate rewards.',
       areas: {
         overview: {
-          heading: 'FOCUS Rewards — Workplace Overview',
+          heading: 'VANTA — Workplace Overview',
           subheading: 'Primary workspace container for organization-level summaries and navigation.',
           primarySlot: {
             id: 'work-overview-main',
@@ -348,25 +348,25 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       directionIndicator: 'Direction',
       pageNotFoundTitle: 'Page Not Found',
       pageNotFoundDescription:
-        'The requested route does not match an available FOCUS Rewards view.',
+        'The requested route does not match an available VANTA view.',
       returnToOverview: 'Return to Overview',
     },
     footer: {
-      tagline: 'FOCUS Rewards · Enterprise Focus, Engagement & Corporate Recognition',
+      tagline: 'VANTA · Enterprise Focus, Engagement & Corporate Recognition',
       directionLabel: 'Layout Direction',
-      copyright: '© 2026 FOCUS Rewards. All rights reserved.',
+      copyright: '© 2026 VANTA. All rights reserved.',
     },
     ui: UI_COPY_EN,
   },
   he: {
     brand: {
-      wordmark: 'FOCUS Rewards',
-      logoPlaceholderNotice: 'זהות המותג FOCUS Rewards',
+      wordmark: 'VANTA',
+      logoPlaceholderNotice: 'זהות המותג VANTA',
     },
     nav: {
       overview: 'סקירה כללית',
       school: 'תפעול צוותים',
-      work: 'סביבת FOCUS Rewards',
+      work: 'סביבת VANTA',
       languageLabel: 'שפה',
       openMenu: 'פתח תפריט ניווט',
       closeMenu: 'סגור תפריט ניווט',
@@ -375,12 +375,12 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       kicker: 'פלטפורמת B2B למיקוד בעבודה, מעורבות צוותים ותגמולים',
       headline: 'בנויה לעבודה עמוקה רציפה ומעורבות עובדים.',
       subtitle:
-        'FOCUS Rewards מסייעת לחברות להגן על בלוקי עבודה עמוקה, לעודד התאוששות בריאה ולתגמל עובדים בהטבות ארגוניות מבוקרות.',
+        'VANTA מסייעת לחברות להגן על בלוקי עבודה עמוקה, לעודד התאוששות בריאה ולתגמל עובדים בהטבות ארגוניות מבוקרות.',
       primaryCtaSchool: 'פתיחת פורטל צוותים',
       primaryCtaWork: 'פתיחת מרחב העבודה',
       separationHeading: 'ארכיטקטורה ארגונית',
       separationSubtitle:
-        'FOCUS Rewards מפרידה בין פרטיות העובד הבודד לבין תובנות הנהלה מצרפיות ברמת סניף, מחלקה וצוות.',
+        'VANTA מפרידה בין פרטיות העובד הבודד לבין תובנות הנהלה מצרפיות ברמת סניף, מחלקה וצוות.',
       schoolCard: {
         title: 'צוותים ומחלקות',
         audience: 'סניפים · מחלקות · צוותים',
@@ -397,7 +397,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
         cta: 'כניסה לפורטל צוותים',
       },
       workCard: {
-        title: 'סביבת FOCUS Rewards',
+        title: 'סביבת VANTA',
         audience: 'ארגונים · צוותים · עובדים',
         summary:
           'סביבת עבודה ייעודית למפגשי עבודה עמוקה, אנליטיקת מעורבות צוותים והוקרה ארגונית.',
@@ -419,7 +419,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
         'תמיכה רב-לשונית מלאה עם מעבר מיידי וחלק בין עברית, אנגלית וגאורגית עבור צוותים בינלאומיים.',
     },
     schoolShell: {
-      productTitle: 'FOCUS Rewards',
+      productTitle: 'VANTA',
       environmentLabel: 'פורטל תפעול צוותים',
       backToOverview: 'חזרה לסקירה הכללית',
       switchToWork: 'סקירת סביבת העבודה',
@@ -435,7 +435,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       placeholderNotice: 'מודול ייעודי לניהול מיקוד והוקרה בצוותים ובמחלקות.',
       areas: {
         overview: {
-          heading: 'FOCUS Rewards — סקירת הנהלה',
+          heading: 'VANTA — סקירת הנהלה',
           subheading: 'אזור עבודה ראשי לסיכומים ארגוניים וניווט.',
           primarySlot: {
             id: 'org-overview-main',
@@ -557,7 +557,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       },
     },
     workShell: {
-      productTitle: 'FOCUS Rewards',
+      productTitle: 'VANTA',
       environmentLabel: 'סביבת עבודה ארגונית',
       backToOverview: 'חזרה לסקירה הכללית',
       switchToSchool: 'תפעול צוותים',
@@ -573,7 +573,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       placeholderNotice: 'פרודוקטיביות ארגונית, אנליטיקת צוותים והטבות עובדים.',
       areas: {
         overview: {
-          heading: 'FOCUS Rewards — סקירת עבודה',
+          heading: 'VANTA — סקירת עבודה',
           subheading: 'אזור עבודה ראשי לסיכומים ארגוניים וניווט.',
           primarySlot: {
             id: 'work-overview-main',
@@ -700,25 +700,25 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       directionIndicator: 'כיוון',
       pageNotFoundTitle: 'העמוד לא נמצא',
       pageNotFoundDescription:
-        'הכתובת שהוזנה אינה תואמת לאף תצוגה זמינה במערכת FOCUS Rewards.',
+        'הכתובת שהוזנה אינה תואמת לאף תצוגה זמינה במערכת VANTA.',
       returnToOverview: 'חזרה לסקירת הפלטפורמה',
     },
     footer: {
-      tagline: 'FOCUS Rewards · מיקוד ארגוני, מעורבות עובדים והוקרה עסקית',
+      tagline: 'VANTA · מיקוד ארגוני, מעורבות עובדים והוקרה עסקית',
       directionLabel: 'כיווניות פריסה',
-      copyright: '© 2026 FOCUS Rewards. כל הזכויות שמורות.',
+      copyright: '© 2026 VANTA. כל הזכויות שמורות.',
     },
     ui: UI_COPY_HE,
   },
   ka: {
     brand: {
-      wordmark: 'FOCUS Rewards',
-      logoPlaceholderNotice: 'FOCUS Rewards ბრენდის იდენტობა',
+      wordmark: 'VANTA',
+      logoPlaceholderNotice: 'VANTA ბრენდის იდენტობა',
     },
     nav: {
       overview: 'მიმოხილვა',
       school: 'გუნდების მართვა',
-      work: 'FOCUS Rewards სივრცე',
+      work: 'VANTA სივრცე',
       languageLabel: 'ენა',
       openMenu: 'ნავიგაციის მენიუს გახსნა',
       closeMenu: 'ნავიგაციის მენიუს დახურვა',
@@ -727,12 +727,12 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       kicker: 'კორპორაციული ფოკუსის, ჩართულობისა და ჯილდოების პლატფორმა',
       headline: 'შექმნილია მდგრადი ღრმა მუშაობისა და გუნდური ჩართულობისთვის.',
       subtitle:
-        'FOCUS Rewards ეხმარება კომპანიებს დაიცვან ფოკუს ბლოკები, წაახალისონ ჯანსაღი აღდგენა და დააჯილდოონ თანამშრომლები კორპორაციული ბენეფიტებით.',
+        'VANTA ეხმარება კომპანიებს დაიცვან ფოკუს ბლოკები, წაახალისონ ჯანსაღი აღდგენა და დააჯილდოონ თანამშრომლები კორპორაციული ბენეფიტებით.',
       primaryCtaSchool: 'გუნდების პორტალი',
       primaryCtaWork: 'სამუშაო სივრცის გახსნა',
       separationHeading: 'კორპორაციული არქიტექტურა',
       separationSubtitle:
-        'FOCUS Rewards გამიჯნავს თანამშრომლის პირად კონფიდენციალობას მენეჯერების აგრეგირებული ანალიტიკისგან ფილიალებსა და დეპარტამენტებში.',
+        'VANTA გამიჯნავს თანამშრომლის პირად კონფიდენციალობას მენეჯერების აგრეგირებული ანალიტიკისგან ფილიალებსა და დეპარტამენტებში.',
       schoolCard: {
         title: 'გუნდები და დეპარტამენტები',
         audience: 'ფილიალები · დეპარტამენტები · გუნდები',
@@ -749,7 +749,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
         cta: 'გუნდების პორტალში შესვლა',
       },
       workCard: {
-        title: 'FOCUS Rewards სივრცე',
+        title: 'VANTA სივრცე',
         audience: 'ორგანიზაციები · გუნდები · თანამშრომლები',
         summary:
           'სამუშაო გარემო ღრმა ფოკუს სესიებისთვის, გუნდური ანალიტიკისა და კორპორაციული აღიარებისთვის.',
@@ -771,7 +771,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
         'სრული მრავალენოვანი მხარდაჭერა ინგლისურ, ივრითულ და ქართულ ენებს შორის მყისიერი გადართვით.',
     },
     schoolShell: {
-      productTitle: 'FOCUS Rewards',
+      productTitle: 'VANTA',
       environmentLabel: 'გუნდური ოპერაციების სივრცე',
       backToOverview: 'პლატფორმის მიმოხილვა',
       switchToWork: 'სამუშაო მიმოხილვა',
@@ -787,7 +787,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       placeholderNotice: 'დეპარტამენტების ფოკუს ოპერაციებისა და აღიარების მოდული.',
       areas: {
         overview: {
-          heading: 'FOCUS Rewards — მმართველობითი მიმოხილვა',
+          heading: 'VANTA — მმართველობითი მიმოხილვა',
           subheading: 'ძირითადი სამუშაო სივრცე კომპანიის შეჯამებებისა და ნავიგაციისთვის.',
           primarySlot: {
             id: 'org-overview-main',
@@ -909,7 +909,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       },
     },
     workShell: {
-      productTitle: 'FOCUS Rewards',
+      productTitle: 'VANTA',
       environmentLabel: 'კორპორაციული სამუშაო გარემო',
       backToOverview: 'პლატფორმის მიმოხილვა',
       switchToSchool: 'გუნდების მართვა',
@@ -925,7 +925,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       placeholderNotice: 'კორპორაციული პროდუქტიულობა, გუნდური ანალიტიკა და ჯილდოები.',
       areas: {
         overview: {
-          heading: 'FOCUS Rewards — სამუშაო მიმოხილვა',
+          heading: 'VANTA — სამუშაო მიმოხილვა',
           subheading: 'ძირითადი სამუშაო სივრცე ორგანიზაციული შეჯამებებისა და ნავიგაციისთვის.',
           primarySlot: {
             id: 'work-overview-main',
@@ -1052,13 +1052,13 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDictionary> = {
       directionIndicator: 'მიმართულება',
       pageNotFoundTitle: 'გვერდი ვერ მოიძებნა',
       pageNotFoundDescription:
-        'მოთხოვნილი მისამართი არ შეესაბამება FOCUS Rewards-ის არცერთ ხედს.',
+        'მოთხოვნილი მისამართი არ შეესაბამება VANTA-ის არცერთ ხედს.',
       returnToOverview: 'მიმოხილვაზე დაბრუნება',
     },
     footer: {
-      tagline: 'FOCUS Rewards · კორპორაციული ფოკუსი, ჩართულობა და აღიარება',
+      tagline: 'VANTA · კორპორაციული ფოკუსი, ჩართულობა და აღიარება',
       directionLabel: 'განლაგების მიმართულება',
-      copyright: '© 2026 FOCUS Rewards. ყველა უფლება დაცულია.',
+      copyright: '© 2026 VANTA. ყველა უფლება დაცულია.',
     },
     ui: UI_COPY_KA,
   },

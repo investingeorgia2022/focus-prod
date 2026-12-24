@@ -167,19 +167,24 @@ export function AppSplashOverlay() {
             <div className="luxury-card-gold flex h-16 w-16 items-center justify-center rounded-2xl">
               <svg viewBox="0 0 32 32" fill="none" className="h-9 w-9">
                 <defs>
-                  <linearGradient id="splashRing" x1="6" y1="6" x2="26" y2="26" gradientUnits="userSpaceOnUse">
+                  <linearGradient id="splashGold" x1="6" y1="6" x2="26" y2="26" gradientUnits="userSpaceOnUse">
                     <stop offset="0%" stopColor="#FFF2B0" />
                     <stop offset="55%" stopColor="#F5C518" />
                     <stop offset="100%" stopColor="#C49014" />
                   </linearGradient>
                 </defs>
-                <circle cx="16" cy="16" r="10" stroke="url(#splashRing)" strokeWidth="2.4" />
-                <circle cx="16" cy="16" r="4" fill="#FFE26A" />
+                <path d="M6.5 8.5H11.4L16 20.6L20.6 8.5H25.5L17.9 25H14.1L6.5 8.5Z" fill="url(#splashGold)" />
+                <path d="M16 6.2L17.8 8.8L16 11.4L14.2 8.8L16 6.2Z" fill="#FFE26A" />
               </svg>
             </div>
-            <span className="font-display text-2xl font-bold tracking-tight text-[#FFFFFF]">
-              FOCUS <span className="gold-text-metallic">Rewards</span>
-            </span>
+            <div className="flex flex-col items-center gap-1">
+              <span className="font-display text-2xl font-bold tracking-[0.18em] text-[#FFFFFF]">
+                VAN<span className="gold-text-metallic">TA</span>
+              </span>
+              <span className="text-xs font-medium tracking-[0.08em] text-[#C4C4C4]">
+                Reward What Matters.
+              </span>
+            </div>
           </motion.div>
         </motion.div>
       )}

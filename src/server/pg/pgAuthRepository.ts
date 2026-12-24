@@ -148,7 +148,7 @@ export class PgAuthRepository {
         currency: String(r.currency ?? 'USD'),
         timezone: String(r.timezone ?? 'Asia/Jerusalem'),
         brandAccent: typeof r.brand_accent === 'string' ? r.brand_accent : '#1E3A5F',
-        subscriptionPlan: typeof r.subscription_plan === 'string' ? r.subscription_plan : 'FOCUS Growth',
+        subscriptionPlan: typeof r.subscription_plan === 'string' ? r.subscription_plan : 'VANTA Growth',
         matched: Boolean(r.matched),
       }));
 
@@ -610,7 +610,7 @@ export class PgAuthRepository {
         encrypted,
       ]);
       const otpauthUri = buildTotpUri({
-        issuer: 'FOCUS Rewards',
+        issuer: 'VANTA',
         accountEmail: email,
         secret,
       });

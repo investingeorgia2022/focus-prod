@@ -66,7 +66,7 @@ export function renderTransactionalEmail(
   type: TransactionalEmailType,
   vars: Record<string, string>
 ): { subject: string; html: string; text: string } {
-  const brand = escapeHtml(vars.platformName || 'FOCUS Rewards');
+  const brand = escapeHtml(vars.platformName || 'VANTA');
   const recipient = escapeHtml(vars.recipientName || 'there');
   const orgName = escapeHtml(vars.organizationName || '');
   const actionUrl = vars.actionUrl ? safeHttpsOrRelativeUrl(vars.actionUrl) : '';
@@ -84,7 +84,7 @@ export function renderTransactionalEmail(
       const code = escapeHtml(vars.inviteCode || '');
       const expiresAt = escapeHtml(vars.expiresAt || '');
       return {
-        subject: `${vars.platformName || 'FOCUS Rewards'}: Business Owner Invitation for ${vars.organizationName || 'Your Organization'}`,
+        subject: `${vars.platformName || 'VANTA'}: Business Owner Invitation for ${vars.organizationName || 'Your Organization'}`,
         html: wrap(
           'Business Owner Invitation',
           `<p>Hello ${recipient},</p>` +
@@ -100,7 +100,7 @@ export function renderTransactionalEmail(
       const code = escapeHtml(vars.inviteCode || '');
       const roleLabel = escapeHtml(vars.roleLabel || 'Employee');
       return {
-        subject: `Join ${vars.organizationName || 'your team'} on ${vars.platformName || 'FOCUS Rewards'}`,
+        subject: `Join ${vars.organizationName || 'your team'} on ${vars.platformName || 'VANTA'}`,
         html: wrap(
           `${roleLabel} Invitation`,
           `<p>Hello ${recipient},</p>` +
@@ -114,7 +114,7 @@ export function renderTransactionalEmail(
     case 'email_verification': {
       const token = escapeHtml(vars.verificationCode || '');
       return {
-        subject: `Verify your email address — ${vars.platformName || 'FOCUS Rewards'}`,
+        subject: `Verify your email address — ${vars.platformName || 'VANTA'}`,
         html: wrap(
           'Verify Your Email',
           `<p>Hello ${recipient},</p>` +
@@ -123,13 +123,13 @@ export function renderTransactionalEmail(
             (actionUrl ? `<p><a href="${escapeHtml(actionUrl)}" style="color:#F5C518;">Verify Email</a></p>` : '') +
             `<p style="font-size:12px;color:#A3A3A3;">This code expires in 24 hours.</p>`
         ),
-        text: `Verify your email for ${vars.platformName || 'FOCUS Rewards'}. Verification code: ${vars.verificationCode || ''}. Expires in 24 hours.`,
+        text: `Verify your email for ${vars.platformName || 'VANTA'}. Verification code: ${vars.verificationCode || ''}. Expires in 24 hours.`,
       };
     }
     case 'password_recovery': {
       const code = escapeHtml(vars.recoveryCode || '');
       return {
-        subject: `Password recovery code — ${vars.platformName || 'FOCUS Rewards'}`,
+        subject: `Password recovery code — ${vars.platformName || 'VANTA'}`,
         html: wrap(
           'Password Recovery',
           `<p>Hello ${recipient},</p>` +
@@ -185,7 +185,7 @@ export function renderTransactionalEmail(
     case 'security_alert': {
       const eventSummary = escapeHtml(vars.eventSummary || 'A security change occurred on your account.');
       return {
-        subject: `Security Alert — ${vars.platformName || 'FOCUS Rewards'}`,
+        subject: `Security Alert — ${vars.platformName || 'VANTA'}`,
         html: wrap(
           'Security Alert',
           `<p>Hello ${recipient},</p>` +

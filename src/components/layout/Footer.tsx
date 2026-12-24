@@ -19,14 +19,14 @@ export function Footer({ onNavigate }: FooterProps) {
       <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-3">
-            <span className="font-display text-base font-bold tracking-tight text-slate-950 dark:text-[#FFFFFF]">
-              FOCUS <span className="dark:gold-text-metallic text-[#8B6D1B]">Rewards</span>
+            <span className="font-display text-base font-bold tracking-[0.14em] text-slate-950 dark:text-[#FFFFFF]">
+              VAN<span className="dark:gold-text-metallic text-[#8B6D1B]">TA</span>
             </span>
             <span aria-hidden="true" className="text-slate-300 dark:text-[#303030]">
               ·
             </span>
             <span className="text-xs text-slate-500 dark:text-[#A3A3A3]">
-              {landingCopy.footerSubtitle}
+              Reward What Matters. — {landingCopy.footerSubtitle}
             </span>
           </div>
           <p className="text-xs text-slate-500 dark:text-[#A3A3A3]">{t.footer.copyright}</p>

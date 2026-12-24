@@ -1,5 +1,5 @@
 /**
- * @fileoverview Browser URL route definitions and pure path parser/builder for FOCUS Rewards.
+ * @fileoverview Browser URL route definitions and pure path parser/builder for VANTA.
  */
 
 import { PlatformSection, WorkShellSection } from '../../types/navigation';

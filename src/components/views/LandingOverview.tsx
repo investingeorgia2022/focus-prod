@@ -62,8 +62,8 @@ export function LandingOverview({ onSelectProduct }: LandingOverviewProps) {
 
         <div className="relative mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8 lg:py-28">
           <div className="max-w-4xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#FFE26A]">
-              FOCUS Rewards
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#FFE26A]">
+              VANTA · Reward What Matters.
             </p>
 
             <h1 className="font-display mt-5 whitespace-pre-line text-[clamp(2.25rem,4.4vw,3.75rem)] font-bold leading-[1.08] tracking-tight text-[#FFFFFF] [text-wrap:balance]">
@@ -199,7 +199,7 @@ export function LandingOverview({ onSelectProduct }: LandingOverviewProps) {
       </section>
 
       {/* =====================================================================
-          3. THE FOCUS SOLUTION — Three Simple Steps
+          3. THE VANTA SOLUTION — Three Simple Steps
          ===================================================================== */}
       <section
         id="how-it-works"
@@ -265,7 +265,7 @@ export function LandingOverview({ onSelectProduct }: LandingOverviewProps) {
       </section>
 
       {/* =====================================================================
-          4. FOCUS IN ACTION — Visual Gallery
+          4. VANTA IN ACTION — Visual Gallery
          ===================================================================== */}
       <section
         id="focus-gallery"

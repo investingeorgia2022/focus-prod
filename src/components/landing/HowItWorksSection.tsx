@@ -4,7 +4,7 @@ import { PUBLIC_LANDING_COPY } from '../../i18n/landingCopy';
 import { useI18n } from '../../i18n/I18nContext';
 
 /**
- * Interactive 5-stage operational workflow section for the FOCUS Rewards homepage.
+ * Interactive 5-stage operational workflow section for the VANTA homepage.
  * Allows first-time visitors to step through the complete goal-to-recognition lifecycle
  * without fabricated metrics or decorative clutter.
  */

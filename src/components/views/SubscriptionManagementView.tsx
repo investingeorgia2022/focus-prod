@@ -148,7 +148,7 @@ export function SubscriptionManagementView() {
   const [cAdminEmail, setCAdminEmail] = useState('');
   const [cAdminPassword, setCAdminPassword] = useState('');
   const [cPhone, setCPhone] = useState('+1-555-0190');
-  const [cPlanName, setCPlanName] = useState('FOCUS Rewards Enterprise');
+  const [cPlanName, setCPlanName] = useState('VANTA Enterprise');
   const [cPlanTier, setCPlanTier] = useState<SubscriptionPlanTier>('enterprise');
   const [cCycle, setCCycle] = useState<SubscriptionBillingCycle>('annual');
   const [cMonthlyPrice, setCMonthlyPrice] = useState('899');
@@ -974,7 +974,7 @@ export function SubscriptionManagementView() {
                     setCPlanTier(nextTier);
                     const matched = effectivePlanCatalog.find((p) => p.tier === nextTier);
                     if (matched) {
-                      setCPlanName(`FOCUS Rewards ${matched.name}`);
+                      setCPlanName(`VANTA ${matched.name}`);
                       setCMonthlyPrice(String(matched.monthlyPriceUsd));
                       setCSeatLimit(String(matched.includedSeats));
                     }

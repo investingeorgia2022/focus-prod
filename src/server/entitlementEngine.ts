@@ -42,7 +42,7 @@ export const ALL_ENTITLEMENT_FEATURES: readonly EntitlementFeatureKey[] = [
 export const OFFICIAL_PLAN_MATRIX: Record<OfficialPlanCode, OfficialPlanMatrixDefinition> = {
   starter: {
     tier: 'starter',
-    name: 'FOCUS Starter',
+    name: 'VANTA Starter',
     monthlyPriceUsd: 199,
     annualPriceUsd: 2149,
     includedSeats: 25,
@@ -67,7 +67,7 @@ export const OFFICIAL_PLAN_MATRIX: Record<OfficialPlanCode, OfficialPlanMatrixDe
   },
   growth: {
     tier: 'growth',
-    name: 'FOCUS Growth',
+    name: 'VANTA Growth',
     monthlyPriceUsd: 449,
     annualPriceUsd: 4849,
     includedSeats: 100,
@@ -97,7 +97,7 @@ export const OFFICIAL_PLAN_MATRIX: Record<OfficialPlanCode, OfficialPlanMatrixDe
   },
   enterprise: {
     tier: 'enterprise',
-    name: 'FOCUS Enterprise',
+    name: 'VANTA Enterprise',
     monthlyPriceUsd: 899,
     annualPriceUsd: 9709,
     includedSeats: 350,

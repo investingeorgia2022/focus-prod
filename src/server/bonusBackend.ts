@@ -1415,7 +1415,7 @@ export class BonusBackendService {
           actor,
           'enterprise_approval_workflows',
           'api_guard',
-          'Multi-stage HR approval workflows require FOCUS Enterprise.'
+          'Multi-stage HR approval workflows require VANTA Enterprise.'
         );
       }
 
@@ -1582,7 +1582,7 @@ export class BonusBackendService {
         actor,
         'monthly_coin_budgets',
         'api_guard',
-        'Monthly bonus & coin budgets require FOCUS Growth or FOCUS Enterprise.'
+        'Monthly bonus & coin budgets require VANTA Growth or VANTA Enterprise.'
       );
 
       const periodMonth = normalizePeriodMonth(payload.periodMonth);
@@ -1775,7 +1775,7 @@ export class BonusBackendService {
         actor,
         'enterprise_department_budgets',
         'api_guard',
-        'Per-department budget allocations require FOCUS Enterprise.'
+        'Per-department budget allocations require VANTA Enterprise.'
       );
 
       const budget = draft.bonusBudgets!.find(
@@ -2361,7 +2361,7 @@ export class BonusBackendService {
         dataSource = 'focus_sessions';
         evidenceSummary =
           evidenceSummary ||
-          `Synced ${measuredValue} verified focus minutes from ${matchingSessions.length} validated FOCUS sessions in ${goal.measurementPeriod}.`;
+          `Synced ${measuredValue} verified focus minutes from ${matchingSessions.length} validated focus sessions in ${goal.measurementPeriod}.`;
       } else {
         if (!Number.isFinite(measuredValue) || measuredValue < 0) {
           throw new ApiHttpError(
@@ -2561,7 +2561,7 @@ export class BonusBackendService {
           actor,
           'enterprise_approval_workflows',
           'api_guard',
-          'Multi-stage HR bonus approval workflows require FOCUS Enterprise.'
+          'Multi-stage HR bonus approval workflows require VANTA Enterprise.'
         );
       }
       const periodMonth = normalizePeriodMonth(payload.periodMonth);
@@ -3129,7 +3129,7 @@ export class BonusBackendService {
             actor,
             'enterprise_approval_workflows',
             'api_guard',
-            'HR-stage bonus approval workflows require FOCUS Enterprise.'
+            'HR-stage bonus approval workflows require VANTA Enterprise.'
           );
         }
         const isDesignatedHr =
@@ -3695,7 +3695,7 @@ export class BonusBackendService {
         actor,
         'csv_json_exports',
         'api_guard',
-        'CSV and JSON payroll exports require FOCUS Growth or FOCUS Enterprise.'
+        'CSV and JSON payroll exports require VANTA Growth or VANTA Enterprise.'
       );
 
       const periodMonth = params.periodMonth ? normalizePeriodMonth(params.periodMonth) : undefined;
@@ -3843,7 +3843,7 @@ export class BonusBackendService {
               dActor,
               'full_analytics_center',
               'api_guard',
-              'Bonus forecast and detailed reports require FOCUS Growth or FOCUS Enterprise.'
+              'Bonus forecast and detailed reports require VANTA Growth or VANTA Enterprise.'
             );
           }
         });
@@ -4115,7 +4115,7 @@ export class BonusBackendService {
         actor,
         'csv_json_exports',
         'api_guard',
-        'CSV and JSON bonus report exports require FOCUS Growth or FOCUS Enterprise.'
+        'CSV and JSON bonus report exports require VANTA Growth or VANTA Enterprise.'
       );
     });
     const report = await this.getReports(actorUserId, params);

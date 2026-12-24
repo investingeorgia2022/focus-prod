@@ -24,12 +24,12 @@ export const UI_COPY_HE: UiExperienceCopy = {
     heroTagline: 'פלטפורמת B2B ארגונית למיקוד בעבודה, מעורבות צוותים ותגמולים',
     heroHeadline: 'מיקוד רגוע ומובנה לצוותים וארגונים מודרניים.',
     heroSubtitle:
-      'מערכת FOCUS Rewards מעניקה לחברות סביבה השומרת על פרטיות מלאה, מגינה על בלוקי עבודה עמוקה, מעודדת הפסקות התאוששות ומתגמלת עובדים בהטבות ארגוניות.',
+      'מערכת VANTA מעניקה לחברות סביבה השומרת על פרטיות מלאה, מגינה על בלוקי עבודה עמוקה, מעודדת הפסקות התאוששות ומתגמלת עובדים בהטבות ארגוניות.',
     primaryCtaStart: 'התנסות בטיימר המיקוד',
     secondaryCtaDemo: 'תיאום פגישת היכרות',
     signInCta: 'כניסה מהירה לחשבון',
     heroVisualAlt: 'חלל עבודה אקוסטי שקט עם מחיצות זכוכית ותאורה עקיפה חמימה',
-    howItWorksHeading: 'איך FOCUS Rewards עובדת',
+    howItWorksHeading: 'איך VANTA עובדת',
     howItWorksSubtitle:
       'תהליך שקוף המבוסס על אוטונומיית עובדים, מדידת זמן מאומתת בשרת והפרדה מוחלטת בין מפגשים אישיים לדיווח הנהלה מצרפי.',
     howSteps: [
@@ -83,9 +83,9 @@ export const UI_COPY_HE: UiExperienceCopy = {
     faqHeading: 'שאלות נפוצות',
     faqs: [
       {
-        question: 'האם FOCUS Rewards מנטרת הקלדות, מצלמות או מסכי עובדים?',
+        question: 'האם VANTA מנטרת הקלדות, מצלמות או מסכי עובדים?',
         answer:
-          'לא. טלמטריית מעקב אסורה לחלוטין בקוד ובמדיניות. FOCUS Rewards מתעדת רק אירועי מחזור חיים של מפגש המיקוד (התחלה, השהיה, המשך, הפסקה, סיום) ביוזמת העובד.',
+          'לא. טלמטריית מעקב אסורה לחלוטין בקוד ובמדיניות. VANTA מתעדת רק אירועי מחזור חיים של מפגש המיקוד (התחלה, השהיה, המשך, הפסקה, סיום) ביוזמת העובד.',
       },
       {
         question: 'האם ראשי צוותים או מנהלים יכולים לראות את מפגשי המיקוד האישיים שלי?',
@@ -343,8 +343,8 @@ export const UI_COPY_HE: UiExperienceCopy = {
     },
   },
   adminPanel: {
-    headingSchool: 'FOCUS Rewards — ניהול ארגון',
-    headingWork: 'FOCUS Rewards — ניהול ארגון',
+    headingSchool: 'VANTA — ניהול ארגון',
+    headingWork: 'VANTA — ניהול ארגון',
     subheading:
       'פרופיל ארגון, מחלקות וצוותים, מטריצת תפקידים והרשאות וניהול מנויים',
     rbacNotice:
@@ -414,8 +414,8 @@ export const UI_COPY_HE: UiExperienceCopy = {
     ],
   },
   authModal: {
-    signInTitle: 'כניסה למרחב העבודה של FOCUS Rewards',
-    registerTitle: 'פתיחת חשבון חברה ב-FOCUS Rewards',
+    signInTitle: 'כניסה למרחב העבודה של VANTA',
+    registerTitle: 'פתיחת חשבון חברה ב-VANTA',
     previewNotice:
       'בחרו פרופיל ארגוני מיידי או התחברו עם פרטי החברה לבדיקת הפרדת הרשאות ופרטיות.',
     personaPickerLabel: 'בחירת תפקיד וסביבה',

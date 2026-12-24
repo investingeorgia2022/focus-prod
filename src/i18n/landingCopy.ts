@@ -1,12 +1,12 @@
 /**
  * @fileoverview Refined, high-impact trilingual (English, Native Israeli Hebrew RTL,
- * Georgian LTR) homepage messaging for FOCUS Rewards.
+ * Georgian LTR) homepage messaging for VANTA.
  *
  * Principle: LESS TEXT. MORE IMPACT.
  * Central philosophy: moving away from subjective, impression-based bonus decisions
  * toward clear predefined goals, measurable achievements, and structured human-approved rewards.
  *
- * Brand names "FOCUS Rewards" and "FocusCoins" stay in English in every locale.
+ * Brand names "VANTA" and "FocusCoins" stay in English in every locale.
  */
 
 import type { LocaleCode } from './types';
@@ -211,7 +211,7 @@ const EN_LANDING: PublicLandingCopy = {
     headline: "Don't Reward Who Gets Noticed.\nReward Who Delivers Results.",
     supportingHeadline: 'Bonuses based on achievement. Not personal impressions.',
     subheadline:
-      'FOCUS Rewards helps businesses set clear goals, measure verified progress, and manage employee bonuses and rewards through a transparent, structured approval process.',
+      'VANTA helps businesses set clear goals, measure verified progress, and manage employee bonuses and rewards through a transparent, structured approval process.',
     primaryStartBusiness: 'Start for Your Business',
     secondaryHowItWorks: 'See How It Works',
     tertiaryPricing: 'Explore Pricing',
@@ -225,7 +225,7 @@ const EN_LANDING: PublicLandingCopy = {
     ],
     imageAlt:
       'Employee working with deep concentration in a modern architectural office',
-    captionLeft: 'FOCUS Rewards',
+    captionLeft: 'VANTA',
     captionRight: 'Clear Goals · Measurable Achievement · Human Approval',
   },
   problem: {
@@ -263,7 +263,7 @@ const EN_LANDING: PublicLandingCopy = {
     ],
   },
   solution: {
-    eyebrow: 'The FOCUS Solution',
+    eyebrow: 'The VANTA Solution',
     headline: 'Three Simple Steps From Goal to Approved Reward.',
     subtitle:
       'A structured operational flow that keeps expectations clear, progress measurable, and every payout accountable.',
@@ -281,7 +281,7 @@ const EN_LANDING: PublicLandingCopy = {
         num: '02',
         title: 'Measure Progress & Achievement',
         description:
-          'FOCUS Rewards helps track relevant progress and verified focus activity according to organizational settings.',
+          'VANTA helps track relevant progress and verified focus activity according to organizational settings.',
       },
       {
         num: '03',
@@ -292,7 +292,7 @@ const EN_LANDING: PublicLandingCopy = {
     ],
   },
   gallery: {
-    eyebrow: 'FOCUS in Action',
+    eyebrow: 'VANTA in Action',
     headline: 'Built for Focused Work, Fair Recognition, and Real Value.',
     subtitle:
       'Four pillars connecting everyday execution with transparent leadership oversight and rewards employees genuinely want.',
@@ -324,12 +324,12 @@ const EN_LANDING: PublicLandingCopy = {
     ],
   },
   approach: {
-    eyebrow: 'The FOCUS Approach',
+    eyebrow: 'The VANTA Approach',
     headline: 'Less Guesswork. More Measurable Recognition.',
     intro:
       'Define goals and budgets upfront, verify real progress, and route explainable bonus recommendations through structured human approval.',
     traditionalColumnTitle: 'Subjective Impressions',
-    structuredColumnTitle: 'With FOCUS Rewards',
+    structuredColumnTitle: 'With VANTA',
     comparisons: [
       {
         dimension: 'Criteria',
@@ -354,7 +354,7 @@ const EN_LANDING: PublicLandingCopy = {
     ],
     honestyNoteTitle: 'Better tools — human judgment stays in charge',
     honestyNoteBody:
-      'FOCUS Rewards does not replace managerial discretion or trigger automatic cash payouts. It backs every decision with clear criteria, verified records, and accountable sign-off.',
+      'VANTA does not replace managerial discretion or trigger automatic cash payouts. It backs every decision with clear criteria, verified records, and accountable sign-off.',
     imageAlt:
       'A manager and employee having a transparent one-on-one review over clear documented goals',
   },
@@ -411,7 +411,7 @@ const EN_LANDING: PublicLandingCopy = {
         shortLabel: 'Recommend & Review',
         title: 'Managers receive insights and bonus recommendations',
         summary:
-          'FOCUS Rewards calculates explainable advisory bonus suggestions inside your budget caps and routes them through Manager, optional HR, and Owner approval.',
+          'VANTA calculates explainable advisory bonus suggestions inside your budget caps and routes them through Manager, optional HR, and Owner approval.',
         outcome: 'Documented, human-approved bonus decisions.',
         roleOwner: 'Manager · Optional HR · Business Owner',
         checkpoints: [
@@ -622,7 +622,7 @@ const HE_LANDING: PublicLandingCopy = {
     headline: 'אל תתגמלו את מי שהכי בולט.\nתגמלו את מי שמביא תוצאות.',
     supportingHeadline: 'בונוסים מבוססי הישגים. לא התרשמות אישית.',
     subheadline:
-      'FOCUS Rewards עוזרת לעסקים להגדיר יעדים ברורים, למדוד התקדמות מאומתת ולנהל בונוסים ותגמולים לעובדים בתהליך אישור שקוף ומסודר.',
+      'VANTA עוזרת לעסקים להגדיר יעדים ברורים, למדוד התקדמות מאומתת ולנהל בונוסים ותגמולים לעובדים בתהליך אישור שקוף ומסודר.',
     primaryStartBusiness: 'התחלה לעסק שלך',
     secondaryHowItWorks: 'איך זה עובד',
     tertiaryPricing: 'צפייה בתמחור',
@@ -635,7 +635,7 @@ const HE_LANDING: PublicLandingCopy = {
       'אישור אנושי לכל תגמול כספי',
     ],
     imageAlt: 'עובד בעבודה ממוקדת בסביבת משרד עסקית מודרנית',
-    captionLeft: 'FOCUS Rewards',
+    captionLeft: 'VANTA',
     captionRight: 'יעדים ברורים · הישגים מאומתים · אישור אנושי',
   },
   problem: {
@@ -673,7 +673,7 @@ const HE_LANDING: PublicLandingCopy = {
     ],
   },
   solution: {
-    eyebrow: 'הפתרון של FOCUS',
+    eyebrow: 'הפתרון של VANTA',
     headline: 'שלושה שלבים פשוטים מהגדרת היעד ועד לתגמול.',
     subtitle:
       'תהליך עבודה מסודר ששומר על ציפיות ברורות, התקדמות מדידה ואחריות ניהולית מלאה.',
@@ -691,7 +691,7 @@ const HE_LANDING: PublicLandingCopy = {
         num: '02',
         title: 'מדידת התקדמות והישגים',
         description:
-          'FOCUS Rewards מסייעת לעקוב אחר התקדמות רלוונטית ופעילות מיקוד מאומתת בהתאם להגדרות הארגון.',
+          'VANTA מסייעת לעקוב אחר התקדמות רלוונטית ופעילות מיקוד מאומתת בהתאם להגדרות הארגון.',
       },
       {
         num: '03',
@@ -702,7 +702,7 @@ const HE_LANDING: PublicLandingCopy = {
     ],
   },
   gallery: {
-    eyebrow: 'FOCUS בפעולה',
+    eyebrow: 'VANTA בפעולה',
     headline: 'עבודה ממוקדת, הוקרה הוגנת ותגמולים עם ערך אמיתי.',
     subtitle:
       'ארבעה מבטים שמחברים בין ביצוע יומיומי איכותי, בקרה ניהולית והטבות שעובדים באמת רוצים לקבל.',
@@ -734,12 +734,12 @@ const HE_LANDING: PublicLandingCopy = {
     ],
   },
   approach: {
-    eyebrow: 'הגישה של FOCUS Rewards',
+    eyebrow: 'הגישה של VANTA',
     headline: 'פחות תחושות בטן. יותר החלטות מבוססות נתונים.',
     intro:
       'מגדירים יעדים ותקציב מראש, מאמתים הישגים לאורך הדרך ומעבירים המלצות בונוס מנומקות בסבב אישור אנושי מסודר.',
     traditionalColumnTitle: 'בונוסים לפי התרשמות',
-    structuredColumnTitle: 'עם FOCUS Rewards',
+    structuredColumnTitle: 'עם VANTA',
     comparisons: [
       {
         dimension: 'קריטריונים',
@@ -764,7 +764,7 @@ const HE_LANDING: PublicLandingCopy = {
     ],
     honestyNoteTitle: 'כלים טובים יותר — שיקול הדעת נשאר אנושי',
     honestyNoteBody:
-      'FOCUS Rewards לא מחליפה את המנהל ולא מחלקת כסף אוטומטית. היא מעמידה לרשות ההנהלה קריטריונים ברורים, נתונים מאומתים ואישור מתועד.',
+      'VANTA לא מחליפה את המנהל ולא מחלקת כסף אוטומטית. היא מעמידה לרשות ההנהלה קריטריונים ברורים, נתונים מאומתים ואישור מתועד.',
     imageAlt: 'מנהלת ועובד בשיחת משוב רגועה ושקופה מול יעדים ברורים',
   },
   howItWorks: {
@@ -1031,7 +1031,7 @@ const KA_LANDING: PublicLandingCopy = {
     headline: 'ნუ დააჯილდოებთ მხოლოდ თვალშისაცემს.\nდააჯილდოვეთ შედეგის მომტანი.',
     supportingHeadline: 'ბონუსები მიღწევების მიხედვით. და არა პირადი შთაბეჭდილებით.',
     subheadline:
-      'FOCUS Rewards ეხმარება ბიზნესებს მკაფიო მიზნების დასახვაში, დადასტურებული პროგრესის გაზომვასა და თანამშრომელთა ბონუსების გამჭვირვალე, სტრუქტურირებული დამტკიცებით მართვაში.',
+      'VANTA ეხმარება ბიზნესებს მკაფიო მიზნების დასახვაში, დადასტურებული პროგრესის გაზომვასა და თანამშრომელთა ბონუსების გამჭვირვალე, სტრუქტურირებული დამტკიცებით მართვაში.',
     primaryStartBusiness: 'დაიწყეთ ბიზნესისთვის',
     secondaryHowItWorks: 'როგორ მუშაობს',
     tertiaryPricing: 'ფასების ნახვა',
@@ -1045,7 +1045,7 @@ const KA_LANDING: PublicLandingCopy = {
     ],
     imageAlt:
       'თანამშრომელი კონცენტრირებულად მუშაობს თანამედროვე ოფისში',
-    captionLeft: 'FOCUS Rewards',
+    captionLeft: 'VANTA',
     captionRight: 'მკაფიო მიზნები · გაზომვადი შედეგი · ადამიანური დამტკიცება',
   },
   problem: {
@@ -1083,7 +1083,7 @@ const KA_LANDING: PublicLandingCopy = {
     ],
   },
   solution: {
-    eyebrow: 'FOCUS-ის გადაწყვეტილება',
+    eyebrow: 'VANTA-ს გადაწყვეტილება',
     headline: 'სამი მარტივი ნაბიჯი მიზნიდან დამტკიცებულ ჯილდომდე.',
     subtitle:
       'სტრუქტურირებული პროცესი, რომელიც უზრუნველყოფს მკაფიო მოლოდინებს, გაზომვად პროგრესს და პასუხისმგებლიან დამტკიცებას.',
@@ -1101,7 +1101,7 @@ const KA_LANDING: PublicLandingCopy = {
         num: '02',
         title: 'გაზომეთ პროგრესი და მიღწევები',
         description:
-          'FOCUS Rewards ეხმარება რელევანტური პროგრესისა და დადასტურებული ფოკუს-აქტივობის აღრიცხვაში ორგანიზაციის წესების მიხედვით.',
+          'VANTA ეხმარება რელევანტური პროგრესისა და დადასტურებული ფოკუს-აქტივობის აღრიცხვაში ორგანიზაციის წესების მიხედვით.',
       },
       {
         num: '03',
@@ -1112,7 +1112,7 @@ const KA_LANDING: PublicLandingCopy = {
     ],
   },
   gallery: {
-    eyebrow: 'FOCUS მოქმედებაში',
+    eyebrow: 'VANTA მოქმედებაში',
     headline: 'შექმნილია კონცენტრირებული მუშაობისთვის, სამართლიანი აღიარებისა და რეალური ღირებულებისთვის.',
     subtitle:
       'ოთხი მიმართულება, რომელიც აკავშირებს ყოველდღიურ შედეგებს, მენეჯმენტის ხედვას და თანამშრომლებისთვის სასურველ ჯილდოებს.',
@@ -1144,12 +1144,12 @@ const KA_LANDING: PublicLandingCopy = {
     ],
   },
   approach: {
-    eyebrow: 'FOCUS Rewards-ის მიდგომა',
+    eyebrow: 'VANTA-ს მიდგომა',
     headline: 'ნაკლები ვარაუდი. მეტი გაზომვადი აღიარება.',
     intro:
       'განსაზღვრეთ მიზნები და ბიუჯეტი წინასწარ, დაადასტურეთ პროგრესი და გაატარეთ ბონუსის რეკომენდაციები სტრუქტურირებულ დამტკიცებაში.',
     traditionalColumnTitle: 'სუბიექტური შთაბეჭდილებები',
-    structuredColumnTitle: 'FOCUS Rewards-თან ერთად',
+    structuredColumnTitle: 'VANTA-თან ერთად',
     comparisons: [
       {
         dimension: 'კრიტერიუმი',
@@ -1174,7 +1174,7 @@ const KA_LANDING: PublicLandingCopy = {
     ],
     honestyNoteTitle: 'უკეთესი ინსტრუმენტები — საბოლოო სიტყვა ადამიანს ეკუთვნის',
     honestyNoteBody:
-      'FOCUS Rewards არ ანაცვლებს მენეჯერულ შეფასებას და ავტომატურად არ რიცხავს ფულს. ის ამყარებს გადაწყვეტილებებს ფაქტებითა და გამჭვირვალე დამტკიცებით.',
+      'VANTA არ ანაცვლებს მენეჯერულ შეფასებას და ავტომატურად არ რიცხავს ფულს. ის ამყარებს გადაწყვეტილებებს ფაქტებითა და გამჭვირვალე დამტკიცებით.',
     imageAlt: 'მენეჯერი და თანამშრომელი მკაფიო მიზნებს განიხილავენ',
   },
   howItWorks: {

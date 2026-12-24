@@ -1,6 +1,6 @@
 /**
  * @fileoverview Canonical corporate reward photography paths and non-destructive
- * legacy image upgrade resolver for FOCUS Rewards.
+ * legacy image upgrade resolver for VANTA.
  *
  * Uses plain URL strings (never ES-imported .jpg modules) so both Vite client
  * builds and Node/tsx server modules can import this file safely.

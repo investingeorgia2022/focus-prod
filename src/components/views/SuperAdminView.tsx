@@ -177,7 +177,7 @@ export function SuperAdminView({
   const [saInviteCopied, setSaInviteCopied] = useState(false);
 
   // Platform Settings state
-  const [platformName, setPlatformName] = useState('FOCUS Rewards');
+  const [platformName, setPlatformName] = useState('VANTA');
   const [supportEmail, setSupportEmail] = useState('support@focusrewards.com');
   const [defaultLanguage, setDefaultLanguage] = useState<'en' | 'he' | 'ka'>('en');
   const [globalNotificationBanner, setGlobalNotificationBanner] = useState('');

@@ -665,7 +665,7 @@ export function StoreManagementCenter() {
               ? 'חבילת Starter כוללת את הקטלוג התקני לצפייה ומימוש בלבד. שדרגו ל-Growth או Enterprise ליצירה, עריכה והתאמה אישית של הטבות וקטגוריות.'
               : locale === 'ka'
               ? 'Starter გეგმა მოიცავს სტანდარტულ კატალოგს. პერსონალური ჯილდოებისა და კატეგორიების შესაქმნელად განაახლეთ Growth ან Enterprise გეგმაზე.'
-              : 'Starter includes the standard rewards catalog. Upgrade to FOCUS Growth or Enterprise to create, edit, replace, or customize rewards and benefit categories.'}
+              : 'Starter includes the standard rewards catalog. Upgrade to VANTA Growth or Enterprise to create, edit, replace, or customize rewards and benefit categories.'}
           </span>
         </div>
       )}

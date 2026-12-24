@@ -1100,11 +1100,11 @@ export const APP_EXTENDED_COPY: Record<LocaleCode, AppExtendedCopy> = {
     pwa: {
       offlineTitle: 'Offline mode active',
       offlineSubtitle: 'Cached interface ready — live sync resumes automatically when reconnected.',
-      installCta: 'Install FOCUS App',
-      iosModalTitle: 'Install FOCUS on iPhone / iPad',
+      installCta: 'Install VANTA App',
+      iosModalTitle: 'Install VANTA on iPhone / iPad',
       iosStep1: '1. Tap the Share button in Safari bottom bar.',
       iosStep2: '2. Scroll down and tap "Add to Home Screen".',
-      iosStep3: '3. Tap "Add" to launch FOCUS full-screen anytime.',
+      iosStep3: '3. Tap "Add" to launch VANTA full-screen anytime.',
       gotIt: 'Got it',
       notificationsTitle: 'Focus Reminders & Alert Permissions',
       notificationsEnable: 'Enable Push Alerts',
@@ -1115,7 +1115,7 @@ export const APP_EXTENDED_COPY: Record<LocaleCode, AppExtendedCopy> = {
         'Install cleanly as a full-screen web app today, with dedicated iOS and Android store releases supported when enabled for your organization.',
     },
     auth: {
-      modalTitle: 'FOCUS Rewards Access Portal',
+      modalTitle: 'VANTA Access Portal',
       closeAria: 'Close dialog',
       signInTab: 'Sign In',
       registerTab: 'Create Account',
@@ -1134,7 +1134,7 @@ export const APP_EXTENDED_COPY: Record<LocaleCode, AppExtendedCopy> = {
       orgNameLabel: 'Primary Organization Name',
       setupOrgPlaceholder: 'Acme Enterprise Group',
       setupSubtitle:
-        'Create the first platform administrator account and primary workspace to initialize FOCUS Rewards.',
+        'Create the first platform administrator account and primary workspace to initialize VANTA.',
       setupSubmitBtn: 'Initialize Platform',
       inviteTokenLabel: 'One-Time Invitation Token',
       inviteTokenPlaceholder: 'Paste your invitation token',
@@ -1157,7 +1157,7 @@ export const APP_EXTENDED_COPY: Record<LocaleCode, AppExtendedCopy> = {
       registerRoleTeacher: 'Team Manager',
       registerRoleEmployee: 'Employee',
       registerRoleCustomer: 'Loyalty Customer',
-      onboardingTitle: 'Welcome to FOCUS Rewards',
+      onboardingTitle: 'Welcome to VANTA',
       onboardingSubtitle:
         'Set calm focus blocks, earn verified FocusCoins, unlock streak milestones, and redeem curated rewards.',
       onboardingStartBtn: 'Enter My Dashboard',
@@ -1209,7 +1209,7 @@ export const APP_EXTENDED_COPY: Record<LocaleCode, AppExtendedCopy> = {
       platformGuardBtn: 'Device Detection Capabilities',
       platformGuardTitle: 'Smart Interruption Detection & Device Capabilities',
       platformGuardSubtitle:
-        'How FOCUS protects verified focus time when you leave the screen across browser, Android, and iPhone.',
+        'How VANTA protects verified focus time when you leave the screen across browser, Android, and iPhone.',
       webPwaCapLabel: 'Web & Installed App (Active Here)',
       webPwaCapDesc:
         'Detects tab or app switches, closing the window, network drops, and automatically recovers active sessions if the browser restarts.',
@@ -1599,8 +1599,8 @@ export const APP_EXTENDED_COPY: Record<LocaleCode, AppExtendedCopy> = {
     superAdmin: {
       heading: 'Global Platform Super Admin',
       subheading:
-        'Multi-tenant governance overseeing all isolated FOCUS Rewards corporate organizations.',
-      governanceTagline: 'FOCUS Global Platform Governance',
+        'Multi-tenant governance overseeing all isolated VANTA corporate organizations.',
+      governanceTagline: 'VANTA Global Platform Governance',
       permissionTitle: 'Platform Super Admin Required',
       permissionBody:
         'Select Alex Rivera (Super Admin) from the Role Switcher to manage global multi-tenant organizations.',
@@ -1653,7 +1653,7 @@ export const APP_EXTENDED_COPY: Record<LocaleCode, AppExtendedCopy> = {
     },
     notices: {
       signedInAs: 'Signed in as',
-      welcomeToFocus: 'Welcome to FOCUS Rewards,',
+      welcomeToFocus: 'Welcome to VANTA,',
       switchedTo: 'Switched to',
       preferencesUpdated: 'Preferences updated.',
       sessionStarted: 'Focus session started. Only one active session is allowed at a time.',
@@ -1916,8 +1916,8 @@ export const APP_EXTENDED_COPY: Record<LocaleCode, AppExtendedCopy> = {
         'Provision a new isolated organization, administrator account, billing schedule, and initial contract.',
       orgNameLabel: 'Company Name',
       domainLabel: 'Environment',
-      domainSchoolOpt: 'FOCUS Enterprise (Multi-Branch)',
-      domainWorkOpt: 'FOCUS Business (Company / Loyalty)',
+      domainSchoolOpt: 'VANTA Enterprise (Multi-Branch)',
+      domainWorkOpt: 'VANTA Business (Company / Loyalty)',
       adminNameLabel: 'Business Administrator Name',
       adminEmailLabel: 'Administrator Email',
       adminPasswordLabel: 'Initial Password',
@@ -1976,10 +1976,10 @@ export const APP_EXTENDED_COPY: Record<LocaleCode, AppExtendedCopy> = {
       blockedScreenSubtitle:
         'Access for your company workspace is currently unavailable due to its subscription status.',
       blockedScreenHelp:
-        'Please ask your organization administrator to contact the FOCUS Rewards platform owner to renew or reactivate the subscription. All existing accounts, coin balances, and records remain safely preserved.',
+        'Please ask your organization administrator to contact the VANTA platform owner to renew or reactivate the subscription. All existing accounts, coin balances, and records remain safely preserved.',
       blockedSignOutBtn: 'Sign Out / Switch Account',
       tenantCardHeading: 'Organization Subscription Status',
-      tenantCardManagedNote: 'Managed centrally by the FOCUS Rewards Main Company Owner.',
+      tenantCardManagedNote: 'Managed centrally by the VANTA Main Company Owner.',
       tenantCardPlanLabel: 'Active Plan',
       tenantCardStatusLabel: 'Subscription Status',
       tenantCardSeatsLabel: 'Licensed Seats',
@@ -2255,8 +2255,8 @@ export const APP_EXTENDED_COPY: Record<LocaleCode, AppExtendedCopy> = {
     pwa: {
       offlineTitle: 'מצב לא מקוון פעיל',
       offlineSubtitle: 'ממשק האפליקציה שמור במטמון — הסנכרון יחודש אוטומטית עם חזרת הרשת.',
-      installCta: 'התקנת FOCUS Rewards כאפליקציה',
-      iosModalTitle: 'התקנת FOCUS באייפון / אייפד',
+      installCta: 'התקנת VANTA כאפליקציה',
+      iosModalTitle: 'התקנת VANTA באייפון / אייפד',
       iosStep1: '1. הקישו על כפתור השיתוף בסרגל התחתון של Safari.',
       iosStep2: '2. יש לגלול מטה ולבחור "הוסף למסך הבית".',
       iosStep3: '3. אשרו "הוסף" להפעלת האפליקציה במסך מלא בכל עת.',
@@ -2270,7 +2270,7 @@ export const APP_EXTENDED_COPY: Record<LocaleCode, AppExtendedCopy> = {
         'זמינה כעת להתקנה מלאה כאפליקציית רשת מתקדמת במסך מלא, ומוכנה לחיבור חבילות מובייל בעתיד.',
     },
     auth: {
-      modalTitle: 'פורטל הגישה של FOCUS Rewards',
+      modalTitle: 'פורטל הגישה של VANTA',
       closeAria: 'סגירת חלונית',
       signInTab: 'כניסה',
       registerTab: 'הרשמה',
@@ -2289,7 +2289,7 @@ export const APP_EXTENDED_COPY: Record<LocaleCode, AppExtendedCopy> = {
       orgNameLabel: 'שם הארגון הראשי',
       setupOrgPlaceholder: 'קבוצת אקמי בע״מ',
       setupSubtitle:
-        'צרו את חשבון מנהל המערכת הראשון והארגון הראשי כדי לאתחל את FOCUS Rewards.',
+        'צרו את חשבון מנהל המערכת הראשון והארגון הראשי כדי לאתחל את VANTA.',
       setupSubmitBtn: 'אתחול המערכת',
       inviteTokenLabel: 'קוד הזמנה חד-פעמי',
       inviteTokenPlaceholder: 'הדביקו את קוד ההזמנה',
@@ -2312,7 +2312,7 @@ export const APP_EXTENDED_COPY: Record<LocaleCode, AppExtendedCopy> = {
       registerRoleTeacher: 'מנהל/ת צוות',
       registerRoleEmployee: 'עובד/ת',
       registerRoleCustomer: 'לקוח/ת מועדון',
-      onboardingTitle: 'ברוכים הבאים אל FOCUS Rewards',
+      onboardingTitle: 'ברוכים הבאים אל VANTA',
       onboardingSubtitle:
         'נהלו מקטעי מיקוד רגועים, צברו מטבעות מאומתים, השלימו אתגרים וממשו הטבות בחנות.',
       onboardingStartBtn: 'כניסה ללוח הבקרה שלי',
@@ -2364,7 +2364,7 @@ export const APP_EXTENDED_COPY: Record<LocaleCode, AppExtendedCopy> = {
       platformGuardBtn: 'יכולות זיהוי לפי מכשיר',
       platformGuardTitle: 'מערכת הפרעות חכמה ויכולות זיהוי לפי מכשיר',
       platformGuardSubtitle:
-        'כיצד FOCUS מגנה על זמן מיקוד מאומת בעת עזיבת המסך בדפדפן, באנדרואיד ובאייפון.',
+        'כיצד VANTA מגנה על זמן מיקוד מאומת בעת עזיבת המסך בדפדפן, באנדרואיד ובאייפון.',
       webPwaCapLabel: 'דפדפן ואפליקציית רשת (פעיל כאן)',
       webPwaCapDesc:
         'מזהה מעבר ללשונית או לאפליקציה אחרת, סגירת חלון וניתוקי רשת, ומשחזר אוטומטית מפגש פעיל בעת טעינה מחדש.',
@@ -2751,8 +2751,8 @@ export const APP_EXTENDED_COPY: Record<LocaleCode, AppExtendedCopy> = {
     },
     superAdmin: {
       heading: 'קונסולת מנהל-על גלובלית',
-      subheading: 'שליטה ופיקוח רוחבי על כלל החברות והארגונים המבודדים ב-FOCUS Rewards.',
-      governanceTagline: 'ניהול פלטפורמת FOCUS הגלובלית',
+      subheading: 'שליטה ופיקוח רוחבי על כלל החברות והארגונים המבודדים ב-VANTA.',
+      governanceTagline: 'ניהול פלטפורמת VANTA הגלובלית',
       permissionTitle: 'נדרשת גישת מנהל-על',
       permissionBody: 'יש לבחור בחשבון מנהל-על דרך פורטל התפקידים כדי לנהל את כלל הארגונים במערכת.',
       totalOrgs: 'ארגונים פעילים',
@@ -2804,7 +2804,7 @@ export const APP_EXTENDED_COPY: Record<LocaleCode, AppExtendedCopy> = {
     },
     notices: {
       signedInAs: 'מחובר/ת כ-',
-      welcomeToFocus: 'ברוכים הבאים אל FOCUS Rewards,',
+      welcomeToFocus: 'ברוכים הבאים אל VANTA,',
       switchedTo: 'הפרופיל הוחלף אל',
       preferencesUpdated: 'ההעדפות עודכנו בהצלחה.',
       sessionStarted: 'מפגש המיקוד החל. מותר מפגש פעיל אחד בלבד בכל רגע נתון.',
@@ -3067,8 +3067,8 @@ export const APP_EXTENDED_COPY: Record<LocaleCode, AppExtendedCopy> = {
         'הקמת סביבת ארגון מבודדת, חשבון מנהל, תנאי חיוב וחוזה ראשוני.',
       orgNameLabel: 'שם החברה / העסק',
       domainLabel: 'סוג סביבה',
-      domainSchoolOpt: 'FOCUS ארגונים (רב-סניפי)',
-      domainWorkOpt: 'FOCUS עסקים (חברה / מועדון לקוחות)',
+      domainSchoolOpt: 'VANTA ארגונים (רב-סניפי)',
+      domainWorkOpt: 'VANTA עסקים (חברה / מועדון לקוחות)',
       adminNameLabel: 'שם מנהל הארגון',
       adminEmailLabel: 'דוא״ל מנהל הארגון',
       adminPasswordLabel: 'סיסמה ראשונית',
@@ -3127,10 +3127,10 @@ export const APP_EXTENDED_COPY: Record<LocaleCode, AppExtendedCopy> = {
       blockedScreenSubtitle:
         'הגישה לסביבת העבודה של החברה שלך אינה זמינה כרגע עקב מצב המנוי או התשלום.',
       blockedScreenHelp:
-        'יש לפנות למנהל הארגון בבקשה ליצור קשר עם בעל הפלטפורמה של FOCUS Rewards לחידוש או להפעלת המנוי מחדש. כל המשתמשים, היתרות והנתונים שמורים במלואם.',
+        'יש לפנות למנהל הארגון בבקשה ליצור קשר עם בעל הפלטפורמה של VANTA לחידוש או להפעלת המנוי מחדש. כל המשתמשים, היתרות והנתונים שמורים במלואם.',
       blockedSignOutBtn: 'התנתקות / מעבר לחשבון אחר',
       tenantCardHeading: 'מצב מנוי הארגון',
-      tenantCardManagedNote: 'מנוהל באופן מרכזי על ידי בעל הפלטפורמה של FOCUS Rewards.',
+      tenantCardManagedNote: 'מנוהל באופן מרכזי על ידי בעל הפלטפורמה של VANTA.',
       tenantCardPlanLabel: 'תוכנית פעילה',
       tenantCardStatusLabel: 'סטטוס מנוי',
       tenantCardSeatsLabel: 'מכסת משתמשים מורשית',
@@ -3406,7 +3406,7 @@ export const APP_EXTENDED_COPY: Record<LocaleCode, AppExtendedCopy> = {
     pwa: {
       offlineTitle: 'ოფლაინ რეჟიმი აქტიურია',
       offlineSubtitle: 'ქეშირებული ინტერფეისი მზადაა — სინქრონიზაცია ავტომატურად განახლდება.',
-      installCta: 'დააინსტალირეთ FOCUS აპი',
+      installCta: 'დააინსტალირეთ VANTA აპი',
       iosModalTitle: 'ინსტალაცია iPhone / iPad-ზე',
       iosStep1: '1. დააჭირეთ Share ღილაკს Safari-ში.',
       iosStep2: '2. აირჩიეთ "Add to Home Screen".',
@@ -3420,7 +3420,7 @@ export const APP_EXTENDED_COPY: Record<LocaleCode, AppExtendedCopy> = {
       nativeRoadmapBody: 'მზადაა PWA რეჟიმში დასაყენებლად და შემდგომი მობილური შეფუთვისთვის.',
     },
     auth: {
-      modalTitle: 'FOCUS Rewards წვდომის პორტალი',
+      modalTitle: 'VANTA წვდომის პორტალი',
       closeAria: 'დახურვა',
       signInTab: 'შესვლა',
       registerTab: 'რეგისტრაცია',
@@ -3439,7 +3439,7 @@ export const APP_EXTENDED_COPY: Record<LocaleCode, AppExtendedCopy> = {
       orgNameLabel: 'ორგანიზაციის სახელი',
       setupOrgPlaceholder: 'Acme Enterprise',
       setupSubtitle:
-        'შექმენით პირველი პლატფორმის ადმინისტრატორი და მთავარი ორგანიზაცია FOCUS Rewards-ის გასაშვებად.',
+        'შექმენით პირველი პლატფორმის ადმინისტრატორი და მთავარი ორგანიზაცია VANTA-ს გასაშვებად.',
       setupSubmitBtn: 'პლატფორმის ინიციალიზაცია',
       inviteTokenLabel: 'ერთჯერადი მოწვევის კოდი',
       inviteTokenPlaceholder: 'ჩასვით მოწვევის კოდი',
@@ -3461,7 +3461,7 @@ export const APP_EXTENDED_COPY: Record<LocaleCode, AppExtendedCopy> = {
       registerRoleTeacher: 'გუნდის მენეჯერი',
       registerRoleEmployee: 'თანამშრომელი',
       registerRoleCustomer: 'ლოიალური მომხმარებელი',
-      onboardingTitle: 'კეთილი იყოს თქვენი მობრძანება FOCUS Rewards-ში',
+      onboardingTitle: 'კეთილი იყოს თქვენი მობრძანება VANTA-ში',
       onboardingSubtitle: 'დაგეგმეთ ფოკუს ბლოკები, დააგროვეთ მონეტები და მიიღეთ ჯილდოები.',
       onboardingStartBtn: 'დაშბორდზე გადასვლა',
     },
@@ -3512,7 +3512,7 @@ export const APP_EXTENDED_COPY: Record<LocaleCode, AppExtendedCopy> = {
       platformGuardBtn: 'მოწყობილობის დეტექციის შესაძლებლობები',
       platformGuardTitle: 'შეწყვეტის ჭკვიანი დეტექცია მოწყობილობების მიხედვით',
       platformGuardSubtitle:
-        'როგორ იცავს FOCUS დამოწმებულ ფოკუს დროს ბრაუზერში, Android-ზე და iPhone-ზე.',
+        'როგორ იცავს VANTA დამოწმებულ ფოკუს დროს ბრაუზერში, Android-ზე და iPhone-ზე.',
       webPwaCapLabel: 'ვები და დაინსტალირებული აპი (აქტიურია აქ)',
       webPwaCapDesc:
         'აფიქსირებს ჩანართის ან აპის შეცვლას, ფანჯრის დახურვასა და ქსელის გაწყვეტას, და ავტომატურად აღადგენს აქტიურ სესიას გადატვირთვისას.',
@@ -3895,7 +3895,7 @@ export const APP_EXTENDED_COPY: Record<LocaleCode, AppExtendedCopy> = {
     superAdmin: {
       heading: 'პლატფორმის მმართველობის კონსოლა',
       subheading: 'ყველა ორგანიზაციის გლობალური მართვა.',
-      governanceTagline: 'FOCUS გლობალური მართვა',
+      governanceTagline: 'VANTA გლობალური მართვა',
       permissionTitle: 'საჭიროა სუპერ ადმინის წვდომა',
       permissionBody: 'აირჩიეთ სუპერ ადმინის პროფილი ორგანიზაციების გლობალური მართვისთვის.',
       totalOrgs: 'ორგანიზაციები',
@@ -4210,8 +4210,8 @@ export const APP_EXTENDED_COPY: Record<LocaleCode, AppExtendedCopy> = {
         'შექმენით იზოლირებული ორგანიზაცია, ადმინის ანგარიში, ბილინგის პირობები და საწყისი კონტრაქტი.',
       orgNameLabel: 'კომპანიის სახელი',
       domainLabel: 'გარემო',
-      domainSchoolOpt: 'FOCUS კორპორაცია (მრავალფილიალიანი)',
-      domainWorkOpt: 'FOCUS ბიზნესი (კომპანია / ლოიალობა)',
+      domainSchoolOpt: 'VANTA კორპორაცია (მრავალფილიალიანი)',
+      domainWorkOpt: 'VANTA ბიზნესი (კომპანია / ლოიალობა)',
       adminNameLabel: 'ადმინისტრატორის სახელი',
       adminEmailLabel: 'ადმინისტრატორის ელფოსტა',
       adminPasswordLabel: 'საწყისი პაროლი',
@@ -4273,7 +4273,7 @@ export const APP_EXTENDED_COPY: Record<LocaleCode, AppExtendedCopy> = {
         'გთხოვთ სთხოვოთ ადმინისტრატორს დაუკავშირდეს პლატფორმის მფლობელს გამოწერის განახლებისთვის. ყველა მონაცემი და ბალანსი დაცულია.',
       blockedSignOutBtn: 'გასვლა / სხვა ანგარიში',
       tenantCardHeading: 'ორგანიზაციის გამოწერის სტატუსი',
-      tenantCardManagedNote: 'იმართება FOCUS Rewards-ის მთავარი მფლობელის მიერ.',
+      tenantCardManagedNote: 'იმართება VANTA-ს მთავარი მფლობელის მიერ.',
       tenantCardPlanLabel: 'აქტიური გეგმა',
       tenantCardStatusLabel: 'სტატუსი',
       tenantCardSeatsLabel: 'ლიცენზირებული ადგილები',

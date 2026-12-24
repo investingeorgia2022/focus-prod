@@ -20,7 +20,7 @@ import {
 /**
  * Interactive 4-tab Business Insights & Product Walkthrough showcase.
  * Clearly labeled as illustrative scenarios modeled directly on the actual
- * FOCUS Rewards Bonus Management and Employee Recognition workspaces.
+ * VANTA Bonus Management and Employee Recognition workspaces.
  */
 export function BusinessInsightsPreview() {
   const { locale } = useI18n();

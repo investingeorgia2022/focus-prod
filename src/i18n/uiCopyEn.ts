@@ -24,12 +24,12 @@ export const UI_COPY_EN: UiExperienceCopy = {
     heroTagline: 'Enterprise Focus, Workforce Engagement & Corporate Rewards Platform',
     heroHeadline: 'Calm, structured focus for modern teams and organizations.',
     heroSubtitle:
-      'FOCUS Rewards empowers companies to protect deep-work blocks, support healthy workday recovery, and reward sustained execution with curated corporate perks.',
+      'VANTA empowers companies to protect deep-work blocks, support healthy workday recovery, and reward sustained execution with curated corporate perks.',
     primaryCtaStart: 'Try Live Focus Timer',
     secondaryCtaDemo: 'Request a Demo',
     signInCta: 'Quick Workspace Access',
     heroVisualAlt: 'Acoustic deep-work studio with indirect lighting and focused professionals',
-    howItWorksHeading: 'How FOCUS Rewards Works',
+    howItWorksHeading: 'How VANTA Works',
     howItWorksSubtitle:
       'A transparent workflow grounded in employee autonomy, server-validated focus time, and strict separation between personal sessions and executive reporting.',
     howSteps: [
@@ -83,9 +83,9 @@ export const UI_COPY_EN: UiExperienceCopy = {
     faqHeading: 'Frequently Asked Questions',
     faqs: [
       {
-        question: 'Does FOCUS Rewards monitor keystrokes, webcams, or employee screens?',
+        question: 'Does VANTA monitor keystrokes, webcams, or employee screens?',
         answer:
-          'No. Surveillance telemetry is strictly prohibited in both code and policy. FOCUS Rewards tracks only session lifecycle events (start, pause, resume, break, complete, end) initiated deliberately by the employee.',
+          'No. Surveillance telemetry is strictly prohibited in both code and policy. VANTA tracks only session lifecycle events (start, pause, resume, break, complete, end) initiated deliberately by the employee.',
       },
       {
         question: 'Can team managers or executives view my individual focus sessions?',
@@ -344,8 +344,8 @@ export const UI_COPY_EN: UiExperienceCopy = {
     },
   },
   adminPanel: {
-    headingSchool: 'FOCUS Rewards — Company Administration',
-    headingWork: 'FOCUS Rewards — Company Administration',
+    headingSchool: 'VANTA — Company Administration',
+    headingWork: 'VANTA — Company Administration',
     subheading:
       'Tenant-scoped profile, departments & teams, role-based permissions, and subscription readiness',
     rbacNotice:
@@ -415,7 +415,7 @@ export const UI_COPY_EN: UiExperienceCopy = {
     ],
   },
   authModal: {
-    signInTitle: 'Sign In to FOCUS Rewards',
+    signInTitle: 'Sign In to VANTA',
     registerTitle: 'Create Company Account',
     previewNotice:
       'Select an instant evaluation role below or sign in with company credentials to test role-based access isolation.',

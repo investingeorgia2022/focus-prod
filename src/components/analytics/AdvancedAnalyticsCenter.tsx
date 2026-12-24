@@ -297,7 +297,7 @@ export function AdvancedAnalyticsCenter({
             ? 'תוכנית Starter כוללת דוח בסיסי ליום או לשבוע. שדרגו ל-Growth או Enterprise לטווחים מותאמים, סינון עובדים וייצוא CSV/JSON.'
             : locale === 'ka'
             ? 'Starter გეგმა მოიცავს საბაზისო (დღის/კვირის) ანალიტიკას. სრული ანალიტიკის, თანამშრომელთა ფილტრისა და CSV/JSON ექსპორტისთვის განაახლეთ Growth ან Enterprise გეგმაზე.'
-            : 'Starter includes basic today/week reporting. Upgrade to FOCUS Growth or Enterprise for month/quarter/year/custom ranges, member drill-down, benefits analytics, and CSV/JSON exports.'}
+            : 'Starter includes basic today/week reporting. Upgrade to VANTA Growth or Enterprise for month/quarter/year/custom ranges, member drill-down, benefits analytics, and CSV/JSON exports.'}
         </div>
       )}
 

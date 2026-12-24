@@ -346,7 +346,7 @@ export const SUPER_ADMIN_COPY: Record<LocaleCode, SuperAdminCopy> = {
     header: {
       rootTag: 'ROOT PLATFORM OWNER · PRIVATE GOVERNANCE CONSOLE',
       secondaryTag: 'PLATFORM GOVERNANCE CONSOLE',
-      title: 'FOCUS Rewards — Root Platform Owner Dashboard',
+      title: 'VANTA — Root Platform Owner Dashboard',
       subtitle:
         'Commercial organization governance, subscription billing, global financials, Business Owner management, and security audit logs. Customer employee dashboards, focus histories, GPS data, and internal analytics remain strictly isolated.',
       refreshBtn: 'Refresh',
@@ -642,7 +642,7 @@ export const SUPER_ADMIN_COPY: Record<LocaleCode, SuperAdminCopy> = {
       reactivateBtn: 'Reactivate',
       revokeBtn: 'Revoke',
       secondaryNamePlaceholder: 'Secondary Admin Name',
-      secondaryEmailPlaceholder: 'admin@focusrewards.com',
+      secondaryEmailPlaceholder: 'admin@vanta.app',
       inviteSecondaryBtn: 'Invite Secondary Platform Admin',
       oneTimeAdminInvitePrefix: 'One-Time Platform Admin Invite Link',
       copyInviteLinkBtn: 'Copy Invite Link',
@@ -698,7 +698,7 @@ export const SUPER_ADMIN_COPY: Record<LocaleCode, SuperAdminCopy> = {
     header: {
       rootTag: 'בעל הפלטפורמה הראשי · קונסולת ממשל פרטית',
       secondaryTag: 'קונסולת ממשל הפלטפורמה',
-      title: 'FOCUS Rewards — לוח ניהול בעל הפלטפורמה',
+      title: 'VANTA — לוח ניהול בעל הפלטפורמה',
       subtitle:
         'ניהול מסחרי של ארגונים, חיוב מנויים, פיננסים גלובליים, ניהול בעלי עסקים ויומני ביקורת ואבטחה. לוחות העובדים של הלקוחות, היסטוריית מפגשי המיקוד, נתוני GPS וניתוחים פנימיים נותרים מבודדים לחלוטין.',
       refreshBtn: 'רענון נתונים',
@@ -992,7 +992,7 @@ export const SUPER_ADMIN_COPY: Record<LocaleCode, SuperAdminCopy> = {
       reactivateBtn: 'הפעלה מחדש',
       revokeBtn: 'ביטול הרשאה',
       secondaryNamePlaceholder: 'שם המנהל המשני',
-      secondaryEmailPlaceholder: 'admin@focusrewards.com',
+      secondaryEmailPlaceholder: 'admin@vanta.app',
       inviteSecondaryBtn: 'הזמנת מנהל פלטפורמה משני',
       oneTimeAdminInvitePrefix: 'קישור הזמנה חד-פעמי למנהל פלטפורמה',
       copyInviteLinkBtn: 'העתקת קישור הזמנה',
@@ -1048,7 +1048,7 @@ export const SUPER_ADMIN_COPY: Record<LocaleCode, SuperAdminCopy> = {
     header: {
       rootTag: 'პლატფორმის მთავარი მფლობელი · პრივატული მართვის კონსოლი',
       secondaryTag: 'პლატფორმის მართვის კონსოლი',
-      title: 'FOCUS Rewards — პლატფორმის მფლობელის მთავარი კონსოლი',
+      title: 'VANTA — პლატფორმის მფლობელის მთავარი კონსოლი',
       subtitle:
         'ორგანიზაციების კომერციული მართვა, გამოწერების ბილინგი, გლობალური ფინანსები, ბიზნესის მფლობელების მართვა და უსაფრთხოების აუდიტი. კლიენტების თანამშრომელთა მონაცემები სრულად იზოლირებულია.',
       refreshBtn: 'განახლება',
@@ -1342,7 +1342,7 @@ export const SUPER_ADMIN_COPY: Record<LocaleCode, SuperAdminCopy> = {
       reactivateBtn: 'განახლება',
       revokeBtn: 'გაუქმება',
       secondaryNamePlaceholder: 'ადმინის სახელი',
-      secondaryEmailPlaceholder: 'admin@focusrewards.com',
+      secondaryEmailPlaceholder: 'admin@vanta.app',
       inviteSecondaryBtn: 'მეორადი ადმინის მოწვევა',
       oneTimeAdminInvitePrefix: 'ერთჯერადი ადმინის მოწვევის ბმული',
       copyInviteLinkBtn: 'ბმულის კოპირება',

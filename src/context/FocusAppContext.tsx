@@ -108,7 +108,7 @@ export interface BusinessPlanCatalogItem {
 export const BUSINESS_PLAN_CATALOG: readonly BusinessPlanCatalogItem[] = [
   {
     tier: 'starter',
-    name: 'FOCUS Starter',
+    name: 'VANTA Starter',
     monthlyPriceUsd: 199,
     annualPriceUsd: 2149,
     includedSeats: 25,
@@ -125,7 +125,7 @@ export const BUSINESS_PLAN_CATALOG: readonly BusinessPlanCatalogItem[] = [
   },
   {
     tier: 'growth',
-    name: 'FOCUS Growth',
+    name: 'VANTA Growth',
     monthlyPriceUsd: 449,
     annualPriceUsd: 4849,
     includedSeats: 100,
@@ -142,7 +142,7 @@ export const BUSINESS_PLAN_CATALOG: readonly BusinessPlanCatalogItem[] = [
   },
   {
     tier: 'enterprise',
-    name: 'FOCUS Enterprise',
+    name: 'VANTA Enterprise',
     monthlyPriceUsd: 899,
     annualPriceUsd: 9709,
     includedSeats: 350,
@@ -1244,7 +1244,7 @@ export function FocusAppProvider({ children }: { children: React.ReactNode }) {
         }
       } catch (err) {
         if (!active) return;
-        setRawError(err instanceof Error ? err.message : 'Unable to connect to FOCUS server.');
+        setRawError(err instanceof Error ? err.message : 'Unable to connect to VANTA server.');
       } finally {
         if (active) setLoading(false);
       }

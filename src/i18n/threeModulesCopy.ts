@@ -215,13 +215,13 @@ export const THREE_MODULES_COPY: Record<LocaleCode, ThreeModulesCopy> = {
     roi: {
       title: 'Business ROI Dashboard',
       subtitle:
-        'Measure real FOCUS Rewards output, separate verified operational data from financial assumptions, and compare periods.',
+        'Measure real VANTA output, separate verified operational data from financial assumptions, and compare periods.',
       periods: { monthly: 'Month vs Prev', quarterly: 'Quarter vs Prev', yearly: 'Year vs Prev' },
       exportCsv: 'Export CSV',
       exportExcel: 'Export Excel',
       editAssumptions: 'ROI Assumptions',
       assumptionsTitle: 'Configure Financial Assumptions',
-      formulaHint: 'ROI = ((Estimated Financial Benefit − Total FOCUS Costs) / Total FOCUS Costs) × 100',
+      formulaHint: 'ROI = ((Estimated Financial Benefit − Total VANTA Costs) / Total VANTA Costs) × 100',
       kpis: {
         goalsAssigned: 'Goals Assigned',
         goalsCompleted: 'Approved Goals',
@@ -233,7 +233,7 @@ export const THREE_MODULES_COPY: Record<LocaleCode, ThreeModulesCopy> = {
         subscriptionCost: 'Subscription Cost',
         estimatedValue: 'Estimated Business Value',
         estimatedRoi: 'Estimated ROI',
-        totalCosts: 'Total FOCUS Costs',
+        totalCosts: 'Total VANTA Costs',
       },
       sections: {
         measuredTitle: 'Measured Operational Results',
@@ -452,13 +452,13 @@ export const THREE_MODULES_COPY: Record<LocaleCode, ThreeModulesCopy> = {
     roi: {
       title: 'לוח ROI עסקי',
       subtitle:
-        'הוכחת הערך העסקי של FOCUS Rewards מתוך נתונים מאומתים, הפרדה בין מדדים בפועל להנחות פיננסיות והשוואה בין תקופות.',
+        'הוכחת הערך העסקי של VANTA מתוך נתונים מאומתים, הפרדה בין מדדים בפועל להנחות פיננסיות והשוואה בין תקופות.',
       periods: { monthly: 'חודש מול קודם', quarterly: 'רבעון מול קודם', yearly: 'שנה מול קודמת' },
       exportCsv: 'ייצוא CSV',
       exportExcel: 'ייצוא Excel',
       editAssumptions: 'הנחות ROI',
       assumptionsTitle: 'הגדרת הנחות פיננסיות',
-      formulaHint: 'ROI = ((תועלת פיננסית משוערת − סה״כ עלויות FOCUS) / סה״כ עלויות FOCUS) × 100',
+      formulaHint: 'ROI = ((תועלת פיננסית משוערת − סה״כ עלויות VANTA) / סה״כ עלויות VANTA) × 100',
       kpis: {
         goalsAssigned: 'יעדים שהוקצו',
         goalsCompleted: 'יעדים שאושרו',
@@ -470,7 +470,7 @@ export const THREE_MODULES_COPY: Record<LocaleCode, ThreeModulesCopy> = {
         subscriptionCost: 'עלות מנוי',
         estimatedValue: 'ערך עסקי משוער',
         estimatedRoi: 'ROI משוער',
-        totalCosts: 'סה״כ עלויות FOCUS',
+        totalCosts: 'סה״כ עלויות VANTA',
       },
       sections: {
         measuredTitle: 'תוצאות תפעוליות מדודות',
@@ -686,13 +686,13 @@ export const THREE_MODULES_COPY: Record<LocaleCode, ThreeModulesCopy> = {
     roi: {
       title: 'ბიზნეს ROI პანელი',
       subtitle:
-        'გაზომეთ FOCUS Rewards-ის რეალური ღირებულება და გამოყავით დამოწმებული მონაცემები ფინანსური დაშვებებისგან.',
+        'გაზომეთ VANTA-ს რეალური ღირებულება და გამოყავით დამოწმებული მონაცემები ფინანსური დაშვებებისგან.',
       periods: { monthly: 'თვე / წინა', quarterly: 'კვარტალი / წინა', yearly: 'წელი / წინა' },
       exportCsv: 'CSV ექსპორტი',
       exportExcel: 'Excel ექსპორტი',
       editAssumptions: 'ROI დაშვებები',
       assumptionsTitle: 'ფინანსური დაშვებების კონფიგურაცია',
-      formulaHint: 'ROI = ((სავარაუდო ფინანსური სარგებელი − FOCUS ხარჯები) / FOCUS ხარჯები) × 100',
+      formulaHint: 'ROI = ((სავარაუდო ფინანსური სარგებელი − VANTA ხარჯები) / VANTA ხარჯები) × 100',
       kpis: {
         goalsAssigned: 'დანიშნული მიზნები',
         goalsCompleted: 'დამტკიცებული მიზნები',
@@ -704,7 +704,7 @@ export const THREE_MODULES_COPY: Record<LocaleCode, ThreeModulesCopy> = {
         subscriptionCost: 'გამოწერის ხარჯი',
         estimatedValue: 'სავარაუდო ბიზნეს ღირებულება',
         estimatedRoi: 'სავარაუდო ROI',
-        totalCosts: 'სულ FOCUS ხარჯები',
+        totalCosts: 'სულ VANTA ხარჯები',
       },
       sections: {
         measuredTitle: 'გაზომილი შედეგები',

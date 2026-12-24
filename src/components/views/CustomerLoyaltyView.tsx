@@ -99,7 +99,7 @@ export function CustomerLoyaltyView({
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="text-xs font-semibold text-[#8B6D1B] dark:text-[#FFE26A]">
-            FOCUS Rewards · {orgLocalized.name}
+            VANTA · {orgLocalized.name}
           </p>
           <h1 className="font-display mt-1.5 text-3xl font-bold tracking-tight text-slate-950 dark:text-[#FFFFFF]">
             {ext.loyalty.heading}

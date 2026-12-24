@@ -1,10 +1,10 @@
 /**
  * @fileoverview Trilingual (English, Native Israeli Hebrew RTL, Georgian LTR) copy
  * for the 4-tab illustrative Product Demonstration and the complete 15-question FAQ
- * on the FOCUS Rewards public homepage.
+ * on the VANTA public homepage.
  *
  * All product preview figures are explicitly labeled as illustrative scenarios.
- * Brand names "FOCUS Rewards" and "FocusCoins" stay in English in every locale.
+ * Brand names "VANTA" and "FocusCoins" stay in English in every locale.
  */
 
 import type { LocaleCode } from './types';
@@ -121,7 +121,7 @@ const EN_INTERACTIVE: LandingInteractiveCopy = {
     eyebrow: 'Interactive Product Preview',
     headline: 'See how budgets, verified goals, and approvals connect.',
     subtitle:
-      'Switch between four illustrative workspace scenarios modeled directly on the FOCUS Rewards Bonus Management and Employee views.',
+      'Switch between four illustrative workspace scenarios modeled directly on the VANTA Bonus Management and Employee views.',
     illustrativeDisclosure:
       'Illustrative scenarios for product demonstration only — not real customer figures. Live workspaces calculate strictly from your organization’s verified records.',
     tabs: [
@@ -252,8 +252,8 @@ const EN_INTERACTIVE: LandingInteractiveCopy = {
   },
   faq: {
     eyebrow: 'Frequently Asked Questions',
-    headline: '15 clear answers about how FOCUS Rewards works.',
-    subtitle: 'Everything below reflects real functionality built into FOCUS Rewards today.',
+    headline: '15 clear answers about how VANTA works.',
+    subtitle: 'Everything below reflects real functionality built into VANTA today.',
     topics: [
       { id: 'all', label: 'All Questions (15)' },
       { id: 'platform', label: 'Platform & Goals (5)' },
@@ -264,14 +264,14 @@ const EN_INTERACTIVE: LandingInteractiveCopy = {
       {
         id: 'faq-01',
         topic: 'platform',
-        question: 'What is FOCUS Rewards and what problem does it solve?',
+        question: 'What is VANTA and what problem does it solve?',
         answer:
-          'FOCUS Rewards is a B2B employee performance, recognition, and bonus management platform. It helps organizations replace informal, impression-based bonus decisions with predefined goals, verified progress records, structured reward budgets, and accountable human approvals.',
+          'VANTA is a B2B employee performance, recognition, and bonus management platform. It helps organizations replace informal, impression-based bonus decisions with predefined goals, verified progress records, structured reward budgets, and accountable human approvals.',
       },
       {
         id: 'faq-02',
         topic: 'bonuses',
-        question: 'Does FOCUS Rewards pay bonuses automatically based on focus time?',
+        question: 'Does VANTA pay bonuses automatically based on focus time?',
         answer:
           'No. Focus time alone never triggers automatic financial payouts. Cash bonuses are driven by verified organization-defined goals, budget guardrails, and explicit human approval. Focus sessions are optional and can earn non-cash FocusCoins or contribute as one configured criterion inside an eligible goal.',
       },
@@ -299,14 +299,14 @@ const EN_INTERACTIVE: LandingInteractiveCopy = {
       {
         id: 'faq-06',
         topic: 'platform',
-        question: 'How does FOCUS Rewards handle approved leave or excused absences fairly?',
+        question: 'How does VANTA handle approved leave or excused absences fairly?',
         answer:
           'When a goal period overlaps with approved excused leave, authorized reviewers can mark the affected goal as excused. The calculation engine removes that goal from the weighted denominator rather than scoring it as 0%, preventing unfair penalties.',
       },
       {
         id: 'faq-07',
         topic: 'privacy',
-        question: 'Does FOCUS Rewards replace managerial judgment?',
+        question: 'Does VANTA replace managerial judgment?',
         answer:
           'No. The platform provides predefined criteria, verified progress records, and explainable advisory recommendations so managers and business owners make better-informed, more consistent decisions — while keeping full human discretion and approval control.',
       },
@@ -320,7 +320,7 @@ const EN_INTERACTIVE: LandingInteractiveCopy = {
       {
         id: 'faq-09',
         topic: 'bonuses',
-        question: 'What types of rewards can organizations offer in FOCUS Rewards?',
+        question: 'What types of rewards can organizations offer in VANTA?',
         answer:
           'Organizations can govern four distinct reward tracks under one platform: approved Cash Bonuses, digital Gift Cards and Vouchers, Physical Rewards and corporate perks (gear, dining, wellness, learning, flexible time), and internal non-cash FocusCoins.',
       },
@@ -336,12 +336,12 @@ const EN_INTERACTIVE: LandingInteractiveCopy = {
         topic: 'bonuses',
         question: 'How are approved cash bonuses handed off to payroll?',
         answer:
-          'FOCUS Rewards exports approved cash bonuses in clean CSV and JSON payroll files and tracks each record through pending, exported, and paid statuses. Direct third-party payroll API connectors are not bundled out of the box.',
+          'VANTA exports approved cash bonuses in clean CSV and JSON payroll files and tracks each record through pending, exported, and paid statuses. Direct third-party payroll API connectors are not bundled out of the box.',
       },
       {
         id: 'faq-12',
         topic: 'privacy',
-        question: 'Does FOCUS Rewards monitor employee screens, cameras, or keystrokes?',
+        question: 'Does VANTA monitor employee screens, cameras, or keystrokes?',
         answer:
           'No. Invasive surveillance telemetry is strictly prohibited in both code and policy. Verified Focus Sessions record only deliberate employee-initiated session lifecycle events (start, pause, resume, break, complete) with server-verified duration.',
       },
@@ -357,12 +357,12 @@ const EN_INTERACTIVE: LandingInteractiveCopy = {
         topic: 'platform',
         question: 'Which languages, currencies, and pricing options are supported?',
         answer:
-          'FOCUS Rewards runs natively in English (LTR), Hebrew (full RTL), and Georgian (LTR) with multi-currency display. Pricing follows a transparent hybrid model — a plan base fee plus active employee seats — which you can estimate interactively on the Pricing page.',
+          'VANTA runs natively in English (LTR), Hebrew (full RTL), and Georgian (LTR) with multi-currency display. Pricing follows a transparent hybrid model — a plan base fee plus active employee seats — which you can estimate interactively on the Pricing page.',
       },
       {
         id: 'faq-15',
         topic: 'privacy',
-        question: 'How can our organization test FOCUS Rewards?',
+        question: 'How can our organization test VANTA?',
         answer:
           'You can explore transparent seat-based plans on the Pricing page, launch a self-serve organization trial directly from the site, or generate a pilot brief below to share with your leadership team.',
       },
@@ -375,7 +375,7 @@ const HE_INTERACTIVE: LandingInteractiveCopy = {
     eyebrow: 'הדגמת המוצר',
     headline: 'כך מתחברים תקציבים, יעדים מאומתים ואישורי בונוס.',
     subtitle:
-      'דפדפו בין ארבע תצוגות להמחשה המבוססות ישירות על מסכי ניהול הבונוסים וחוויית העובד ב-FOCUS Rewards.',
+      'דפדפו בין ארבע תצוגות להמחשה המבוססות ישירות על מסכי ניהול הבונוסים וחוויית העובד ב-VANTA.',
     illustrativeDisclosure:
       'תרחישים להמחשה בלבד — אלו אינם נתוני לקוח אמיתיים. בסביבת ארגון חיה כל מספר מחושב אך ורק מרשומות מאומתות.',
     tabs: [
@@ -506,8 +506,8 @@ const HE_INTERACTIVE: LandingInteractiveCopy = {
   },
   faq: {
     eyebrow: 'שאלות נפוצות',
-    headline: '15 תשובות ברורות על איך FOCUS Rewards עובדת.',
-    subtitle: 'כל תשובה מתארת בדיוק את היכולות הקיימות והפעילות ב-FOCUS Rewards היום.',
+    headline: '15 תשובות ברורות על איך VANTA עובדת.',
+    subtitle: 'כל תשובה מתארת בדיוק את היכולות הקיימות והפעילות ב-VANTA היום.',
     topics: [
       { id: 'all', label: 'כל השאלות (15)' },
       { id: 'platform', label: 'פלטפורמה ויעדים (5)' },
@@ -518,14 +518,14 @@ const HE_INTERACTIVE: LandingInteractiveCopy = {
       {
         id: 'faq-01',
         topic: 'platform',
-        question: 'מהי FOCUS Rewards ואיזו בעיה היא פותרת?',
+        question: 'מהי VANTA ואיזו בעיה היא פותרת?',
         answer:
-          'FOCUS Rewards היא פלטפורמה עסקית לניהול ביצועים, הוקרה ובונוסים לעובדים. היא עוזרת לארגונים לעבור מהחלטות בונוס המבוססות על התרשמות אישית ליעדים שנקבעו מראש, התקדמות מאומתת, בקרת תקציב ואישורים אנושיים מתועדים.',
+          'VANTA היא פלטפורמה עסקית לניהול ביצועים, הוקרה ובונוסים לעובדים. היא עוזרת לארגונים לעבור מהחלטות בונוס המבוססות על התרשמות אישית ליעדים שנקבעו מראש, התקדמות מאומתת, בקרת תקציב ואישורים אנושיים מתועדים.',
       },
       {
         id: 'faq-02',
         topic: 'bonuses',
-        question: 'האם FOCUS Rewards משלמת בונוסים אוטומטית לפי שעות מיקוד?',
+        question: 'האם VANTA משלמת בונוסים אוטומטית לפי שעות מיקוד?',
         answer:
           'לא. זמן מיקוד לבדו לעולם אינו מזכה אוטומטית בבונוס כספי. בונוסים נקבעים לפי יעדים ארגוניים מאומתים, תקציב מוגדר ואישור אנושי. סשני מיקוד הם כלי אופציונלי לצבירת FocusCoins או כמדד משני ביעד שהארגון הגדיר.',
       },
@@ -574,7 +574,7 @@ const HE_INTERACTIVE: LandingInteractiveCopy = {
       {
         id: 'faq-09',
         topic: 'bonuses',
-        question: 'אילו סוגי תגמולים ארגון יכול להציע ב-FOCUS Rewards?',
+        question: 'אילו סוגי תגמולים ארגון יכול להציע ב-VANTA?',
         answer:
           'ניתן לנהל תחת מערכת אחת ארבעה מסלולי תגמול מופרדים: בונוסים כספיים מאושרים, כרטיסי מתנה ושוברים דיגיטליים, מתנות פיזיות והטבות ארגוניות (ציוד, מסעדות, בריאות, הכשרה וגמישות בזמן), ו-FocusCoins להוקרה שוטפת.',
       },
@@ -595,7 +595,7 @@ const HE_INTERACTIVE: LandingInteractiveCopy = {
       {
         id: 'faq-12',
         topic: 'privacy',
-        question: 'האם FOCUS Rewards מנטרת מסכים, מצלמות או הקלדות של עובדים?',
+        question: 'האם VANTA מנטרת מסכים, מצלמות או הקלדות של עובדים?',
         answer:
           'לא. מעקב פולשני אסור לחלוטין בקוד ובמדיניות. סשני מיקוד מאומתים מתעדים רק אירועים שהעובד יוזם בעצמו (התחלה, השהיה, המשך, הפסקה וסיום) עם אימות משך בצד השרת.',
       },
@@ -616,7 +616,7 @@ const HE_INTERACTIVE: LandingInteractiveCopy = {
       {
         id: 'faq-15',
         topic: 'privacy',
-        question: 'איך אפשר להתנסות ב-FOCUS Rewards?',
+        question: 'איך אפשר להתנסות ב-VANTA?',
         answer:
           'אפשר לעבור לעמוד התמחור כדי לבדוק את המסלולים, לפתוח מיד סביבת ניסיון עצמאית לעסק, או להכין למטה תקציר פיילוט לשיתוף עם ההנהלה.',
       },
@@ -629,7 +629,7 @@ const KA_INTERACTIVE: LandingInteractiveCopy = {
     eyebrow: 'ინტერაქტიული პროდუქტის დემო',
     headline: 'ნახეთ როგორ უკავშირდება ბიუჯეტი, მიზნები და დამტკიცება.',
     subtitle:
-      'გადაერთეთ ოთხ საილუსტრაციო სცენარს შორის, რომლებიც შექმნილია FOCUS Rewards-ის რეალური სამუშაო ეკრანების მიხედვით.',
+      'გადაერთეთ ოთხ საილუსტრაციო სცენარს შორის, რომლებიც შექმნილია VANTA-ს რეალური სამუშაო ეკრანების მიხედვით.',
     illustrativeDisclosure:
       'საილუსტრაციო სცენარები მხოლოდ გაცნობისთვის — არ არის რეალური კლიენტების მონაცემები. რეალურ სივრცეში ყველა რიცხვი ითვლება თქვენი დადასტურებული ჩანაწერებიდან.',
     tabs: [
@@ -760,8 +760,8 @@ const KA_INTERACTIVE: LandingInteractiveCopy = {
   },
   faq: {
     eyebrow: 'ხშირად დასმული კითხვები',
-    headline: '15 მკაფიო პასუხი FOCUS Rewards-ის მუშაობაზე.',
-    subtitle: 'თითოეული პასუხი ასახავს იმ ფუნქციონალს, რომელიც დღეს რეალურად მუშაობს FOCUS Rewards-ში.',
+    headline: '15 მკაფიო პასუხი VANTA-ს მუშაობაზე.',
+    subtitle: 'თითოეული პასუხი ასახავს იმ ფუნქციონალს, რომელიც დღეს რეალურად მუშაობს VANTA-ში.',
     topics: [
       { id: 'all', label: 'ყველა კითხვა (15)' },
       { id: 'platform', label: 'პლატფორმა და მიზნები (5)' },
@@ -772,14 +772,14 @@ const KA_INTERACTIVE: LandingInteractiveCopy = {
       {
         id: 'faq-01',
         topic: 'platform',
-        question: 'რა არის FOCUS Rewards და რა პრობლემას წყვეტს?',
+        question: 'რა არის VANTA და რა პრობლემას წყვეტს?',
         answer:
-          'FOCUS Rewards არის B2B პლატფორმა თანამშრომელთა შეფასების, აღიარებისა და ბონუსების მართვისთვის. ის ეხმარება კომპანიებს სუბიექტური ბონუსები შეცვალონ წინასწარ შეთანხმებული მიზნებით, დადასტურებული შედეგებით, ბიუჯეტის კონტროლითა და ადამიანური დამტკიცებით.',
+          'VANTA არის B2B პლატფორმა თანამშრომელთა შეფასების, აღიარებისა და ბონუსების მართვისთვის. ის ეხმარება კომპანიებს სუბიექტური ბონუსები შეცვალონ წინასწარ შეთანხმებული მიზნებით, დადასტურებული შედეგებით, ბიუჯეტის კონტროლითა და ადამიანური დამტკიცებით.',
       },
       {
         id: 'faq-02',
         topic: 'bonuses',
-        question: 'იხდის თუ არა FOCUS Rewards ბონუსს ავტომატურად ფოკუსის დროის მიხედვით?',
+        question: 'იხდის თუ არა VANTA ბონუსს ავტომატურად ფოკუსის დროის მიხედვით?',
         answer:
           'არა. ფოკუსის დრო ავტომატურად არასოდეს გასცემს ფულად ბონუსს. ფულადი ჯილდოები ეფუძნება დადასტურებულ მიზნებს, ბიუჯეტის წესებსა და ადამიანურ დამტკიცებას. ფოკუს სესიები არჩევითია FocusCoins-ისთვის ან კონკრეტული მიზნის ერთ-ერთ კრიტერიუმად.',
       },
@@ -828,7 +828,7 @@ const KA_INTERACTIVE: LandingInteractiveCopy = {
       {
         id: 'faq-09',
         topic: 'bonuses',
-        question: 'რა ტიპის ჯილდოების შეთავაზებაა შესაძლებელი FOCUS Rewards-ში?',
+        question: 'რა ტიპის ჯილდოების შეთავაზებაა შესაძლებელი VANTA-ში?',
         answer:
           'ერთ სივრცეში იმართება ჯილდოების ოთხი მიმართულება: დამტკიცებული ფულადი ბონუსები, ციფრული სასაჩუქრე ბარათები, ფიზიკური ჯილდოები და კორპორატიული ბენეფიტები, ასევე არაფულადი FocusCoins.',
       },
@@ -849,7 +849,7 @@ const KA_INTERACTIVE: LandingInteractiveCopy = {
       {
         id: 'faq-12',
         topic: 'privacy',
-        question: 'აკონტროლებს თუ არა FOCUS Rewards ეკრანს, კამერას ან კლავიატურას?',
+        question: 'აკონტროლებს თუ არა VANTA ეკრანს, კამერას ან კლავიატურას?',
         answer:
           'არა. ფარული თვალთვალი მკაცრად აკრძალულია კოდსა და პოლიტიკაში. დადასტურებული ფოკუს სესიები აღრიცხავს მხოლოდ თანამშრომლის მიერ დაწყებულ სესიის ეტაპებს სერვერული დროის შემოწმებით.',
       },
@@ -865,12 +865,12 @@ const KA_INTERACTIVE: LandingInteractiveCopy = {
         topic: 'platform',
         question: 'რა ენები, ვალუტები და ტარიფებია მხარდაჭერილი?',
         answer:
-          'FOCUS Rewards მუშაობს ინგლისურ (LTR), ებრაულ (სრული RTL) და ქართულ (LTR) ენებზე მრავალვალუტიანი ჩვენებით. ფასი შედგება გეგმის საბაზისო ტარიფისა და აქტიური თანამშრომლების რაოდენობისგან — გამოთვლა შესაძლებელია ფასების გვერდის კალკულატორში.',
+          'VANTA მუშაობს ინგლისურ (LTR), ებრაულ (სრული RTL) და ქართულ (LTR) ენებზე მრავალვალუტიანი ჩვენებით. ფასი შედგება გეგმის საბაზისო ტარიფისა და აქტიური თანამშრომლების რაოდენობისგან — გამოთვლა შესაძლებელია ფასების გვერდის კალკულატორში.',
       },
       {
         id: 'faq-15',
         topic: 'privacy',
-        question: 'როგორ შეუძლია ჩვენს კომპანიას FOCUS Rewards-ის გამოცდა?',
+        question: 'როგორ შეუძლია ჩვენს კომპანიას VANTA-ს გამოცდა?',
         answer:
           'შეგიძლიათ ნახოთ ფასების გვერდი, გახსნათ თვითმომსახურე საცდელი სივრცე პირდაპირ საიტიდან ან მოამზადოთ პილოტის მოთხოვნა ქვემოთ მოცემული ფორმით.',
       },

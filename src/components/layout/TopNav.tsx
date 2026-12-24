@@ -33,7 +33,7 @@ function FocusBrandMark() {
           <stop offset="0%" stopColor="#1F1B10" />
           <stop offset="100%" stopColor="#090909" />
         </linearGradient>
-        <linearGradient id="navLogoRing" x1="6" y1="6" x2="26" y2="26" gradientUnits="userSpaceOnUse">
+        <linearGradient id="navLogoGold" x1="6" y1="6" x2="26" y2="26" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#FFF2B0" />
           <stop offset="50%" stopColor="#F5C518" />
           <stop offset="100%" stopColor="#B88714" />
@@ -44,12 +44,12 @@ function FocusBrandMark() {
         height="32"
         rx="9"
         fill="url(#navLogoBg)"
-        stroke="url(#navLogoRing)"
+        stroke="url(#navLogoGold)"
         strokeOpacity="0.65"
         strokeWidth="1.2"
       />
-      <circle cx="16" cy="16" r="8.2" stroke="url(#navLogoRing)" strokeWidth="2.1" />
-      <circle cx="16" cy="16" r="3.2" fill="#FFE26A" />
+      <path d="M7.5 9.5H11.9L16 20.4L20.1 9.5H24.5L17.6 24.5H14.4L7.5 9.5Z" fill="url(#navLogoGold)" />
+      <path d="M16 7.5L17.6 9.8L16 12.1L14.4 9.8L16 7.5Z" fill="#FFE26A" />
     </svg>
   );
 }
@@ -229,12 +229,12 @@ export function TopNav({ activeSection, onNavigate }: TopNavProps) {
         <button
           type="button"
           onClick={() => handleSelectSection(isPlatformOwner ? 'super-admin' : 'overview')}
-          aria-label="FOCUS Rewards"
+          aria-label="VANTA"
           className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap"
         >
           <FocusBrandMark />
-          <span className="font-display text-base font-bold tracking-tight text-slate-950 dark:text-[#FFFFFF] xl:text-lg">
-            FOCUS <span className="dark:gold-text-metallic text-[#8B6D1B]">Rewards</span>
+          <span className="font-display text-base font-bold tracking-[0.14em] text-slate-950 dark:text-[#FFFFFF] xl:text-lg">
+            VAN<span className="dark:gold-text-metallic text-[#8B6D1B]">TA</span>
           </span>
           {orgLogoUrl && !logoError && (
             <>

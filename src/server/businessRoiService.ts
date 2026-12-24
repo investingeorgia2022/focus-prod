@@ -799,7 +799,7 @@ export class BusinessRoiService {
         makeRow([`Approved Rewards Value (${dash.currency})`, dash.current.approvedRewardsMonetaryValue, dash.previous.approvedRewardsMonetaryValue, null]),
         makeRow([`Subscription Cost (${dash.currency})`, dash.current.subscriptionCost, dash.previous.subscriptionCost, null]),
         makeRow([`Operational Cost (${dash.currency})`, dash.current.operationalCost, dash.previous.operationalCost, null]),
-        makeRow([`Total FOCUS Costs (${dash.currency})`, dash.current.totalFocusCosts, dash.previous.totalFocusCosts, null]),
+        makeRow([`Total VANTA Costs (${dash.currency})`, dash.current.totalFocusCosts, dash.previous.totalFocusCosts, null]),
         makeRow([`Estimated Business Value (${dash.currency})`, dash.current.estimatedBusinessValue, dash.previous.estimatedBusinessValue, dash.comparison.estimatedValueDelta]),
         makeRow(['Estimated ROI (%)', dash.current.estimatedRoiPct, dash.previous.estimatedRoiPct, dash.comparison.roiDeltaPct]),
         makeRow(['Insufficient Data', dash.current.insufficientData ? 'YES' : 'NO', dash.previous.insufficientData ? 'YES' : 'NO', dash.current.missingRequirements.join(', ')]),
@@ -880,7 +880,7 @@ export class BusinessRoiService {
       [`Operational Cost (${dash.currency})`, dash.current.operationalCost, dash.previous.operationalCost, 'N/A']
         .map(sanitizeCsvCell)
         .join(','),
-      [`Total FOCUS Costs (${dash.currency})`, dash.current.totalFocusCosts ?? 'N/A', dash.previous.totalFocusCosts ?? 'N/A', 'N/A']
+      [`Total VANTA Costs (${dash.currency})`, dash.current.totalFocusCosts ?? 'N/A', dash.previous.totalFocusCosts ?? 'N/A', 'N/A']
         .map(sanitizeCsvCell)
         .join(','),
       [`Estimated Business Value (${dash.currency})`, dash.current.estimatedBusinessValue ?? 'N/A', dash.previous.estimatedBusinessValue ?? 'N/A', dash.comparison.estimatedValueDelta ?? 'N/A']

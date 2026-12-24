@@ -16,10 +16,10 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png'],
         manifest: {
           id: '/',
-          name: 'FOCUS Rewards — Workplace Focus & Employee Rewards',
-          short_name: 'FOCUS Rewards',
+          name: 'VANTA — Reward What Matters.',
+          short_name: 'VANTA',
           description:
-            'International B2B SaaS platform for workplace focus, employee engagement analytics, and corporate rewards.',
+            'VANTA is a premium B2B business performance, employee achievement, goals management, and rewards platform.',
           theme_color: '#050505',
           background_color: '#050505',
           display: 'standalone',

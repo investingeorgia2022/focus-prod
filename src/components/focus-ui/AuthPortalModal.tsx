@@ -41,8 +41,8 @@ function localizeBootstrapOrgName(rawName: string, locale: 'en' | 'he' | 'ka'): 
   if (rawName === 'Meridian Coffee & Tech Group') {
     return locale === 'he' ? 'קבוצת מרידיאן קפה וטכנולוגיה' : 'Meridian Coffee & Tech ჯგუფი';
   }
-  if (rawName === 'Global FOCUS Governance') {
-    return locale === 'he' ? 'ניהול פלטפורמת FOCUS Rewards' : 'FOCUS გლობალური მართვა';
+  if (rawName === 'Global FOCUS Governance' || rawName === 'Global VANTA Governance') {
+    return locale === 'he' ? 'ניהול פלטפורמת VANTA' : 'VANTA გლობალური მართვა';
   }
   return rawName;
 }
@@ -1454,7 +1454,7 @@ export function AuthPortalModal({
                     <p className="font-bold text-slate-950 dark:text-[#FFFFFF]">
                       {bizInvitePreview.targetOrganizationName ||
                         bizInvitePreview.intendedCompanyName ||
-                        'FOCUS Rewards'}{' '}
+                        'VANTA'}{' '}
                       (<span dir="ltr">{bizInvitePreview.codePreview}</span>)
                     </p>
                     <p className="mt-1 text-[#8B6D1B] dark:text-[#FFE26A]">
