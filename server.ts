@@ -27,6 +27,7 @@ import {
   verifyPaymentWebhookSignature,
   type PaymentProviderId,
 } from './src/server/paymentGateway.ts';
+import { runStartupMigrationsIfConfigured } from './src/server/pg/pgMigrationBootstrap.ts';
 import {
   createRelationalPostgresFocusDatabase,
   type RelationalPostgresFocusDatabase,
@@ -2987,6 +2988,26 @@ async function startServer() {
 
   if (databaseUrl && process.env.FORCE_JSON_FILE_STORAGE !== 'true') {
     try {
+      const migrationResult = await runStartupMigrationsIfConfigured({
+        env: process.env,
+        log: (msg) => {
+          const line = msg.trim();
+          if (line) {
+            structuredLog('info', 'pg_migration_runner', { message: line });
+          }
+        },
+      });
+      if (migrationResult.executed) {
+        structuredLog('info', 'pg_migrations_completed', {
+          applied: migrationResult.applied,
+          skippedCount: migrationResult.skipped.length,
+        });
+      } else {
+        structuredLog('warn', 'pg_migrations_skipped', {
+          reason: migrationResult.reason ?? 'unknown',
+        });
+      }
+
       pgDb = await createRelationalPostgresFocusDatabase({
         connectionString: databaseUrl,
         requireDecommissionedJsonb: isProd,

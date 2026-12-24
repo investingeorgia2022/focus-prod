@@ -314,13 +314,147 @@ export class PgRelationalContext {
 
   async ping(): Promise<PgPingResult> {
     const started = Date.now();
-    try {
-      const migRes = await this.pool.query(
-        'SELECT version, name FROM public.schema_migrations ORDER BY version DESC LIMIT 1'
+    const uninitializedMessage =
+      'PostgreSQL schema is not initialized (public.schema_migrations does not exist). Run scripts/db/bootstrap_roles.sql once as the database owner, configure DATABASE_URL_MIGRATOR (focus_migrate_service), and run `npm run db:migrate` (migrations 001–018) before starting production.';
+    const missingUsageMessage =
+      'Current PostgreSQL role lacks USAGE privilege on schema public. Run scripts/db/bootstrap_roles.sql as the database owner and verify DATABASE_URL grants membership in focus_app_runtime.';
+
+    const buildFailResult = (error: string): PgPingResult => ({
+      ok: false,
+      engine: 'postgresql',
+      mode: 'relational',
+      jsonbRuntimeDecommissioned: false,
+      latencyMs: Math.max(0, Date.now() - started),
+      revision: 0,
+      migrationVersion: 0,
+      error,
+    });
+
+    const probeLeastPrivilegeCatalog = async (): Promise<PgPingResult> => {
+      const capRes = await this.pool.query(
+        `SELECT
+           EXISTS (
+             SELECT 1 FROM pg_proc p
+             JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE n.nspname = 'public' AND p.proname = 'auth_init_session_context'
+           ) AS has_ctx,
+           COALESCE(
+             CASE
+               WHEN to_regprocedure('public.runtime_app_state_load(text)') IS NOT NULL
+               THEN has_function_privilege(current_user, 'public.runtime_app_state_load(text)', 'EXECUTE')
+               ELSE FALSE
+             END,
+             FALSE
+           ) AS load_exec,
+           COALESCE(
+             CASE
+               WHEN to_regprocedure('public.runtime_app_state_save(text, bigint, jsonb)') IS NOT NULL
+               THEN has_function_privilege(current_user, 'public.runtime_app_state_save(text, bigint, jsonb)', 'EXECUTE')
+               ELSE FALSE
+             END,
+             FALSE
+           ) AS save_exec,
+           (to_regclass('public.competitive_goals') IS NOT NULL) AS has_017,
+           (
+             to_regclass('public.business_roi_assumptions') IS NOT NULL
+             AND to_regclass('public.smart_notifications') IS NOT NULL
+           ) AS has_018`
       );
-      const topRow = migRes.rows[0] as { version?: number; name?: string } | undefined;
-      const migrationVersion = Number(topRow?.version ?? 0);
-      const migrationName = typeof topRow?.name === 'string' ? topRow.name : undefined;
+      const cap = capRes.rows[0] as
+        | {
+            has_ctx?: boolean;
+            load_exec?: boolean;
+            save_exec?: boolean;
+            has_017?: boolean;
+            has_018?: boolean;
+          }
+        | undefined;
+      const decommissioned = Boolean(cap?.has_ctx && !cap.load_exec && !cap.save_exec);
+      const derivedVersion = decommissioned
+        ? cap?.has_018
+          ? 18
+          : cap?.has_017
+          ? 17
+          : 16
+        : 0;
+      const latencyMs = Math.max(0, Date.now() - started);
+      if (!decommissioned) {
+        return {
+          ok: false,
+          engine: 'postgresql',
+          mode: 'relational',
+          jsonbRuntimeDecommissioned: false,
+          latencyMs,
+          revision: 0,
+          migrationVersion: 0,
+          error:
+            'Stage 2B.9 relational migration 016+ is not verified under least-privilege runtime role (missing auth_init_session_context or legacy JSONB RPC execute privileges remain).',
+        };
+      }
+      return {
+        ok: true,
+        engine: 'postgresql',
+        mode: 'relational',
+        jsonbRuntimeDecommissioned: true,
+        latencyMs,
+        revision: derivedVersion,
+        migrationVersion: derivedVersion,
+      };
+    };
+
+    try {
+      // Check schema privilege and table existence via pg_catalog before SELECTing
+      // so an uninitialized database never throws raw `relation "public.schema_migrations" does not exist`.
+      try {
+        const existsRes = await this.pool.query(
+          `SELECT
+             has_schema_privilege(current_user, 'public', 'USAGE') AS has_public_usage,
+             (to_regclass('public.schema_migrations') IS NOT NULL) AS has_table`
+        );
+        const existsRow = existsRes.rows[0] as
+          | { has_public_usage?: boolean; has_table?: boolean }
+          | undefined;
+        if (existsRow?.has_public_usage === false) {
+          return buildFailResult(missingUsageMessage);
+        }
+        if (existsRow?.has_table === false) {
+          return buildFailResult(uninitializedMessage);
+        }
+      } catch (preErr) {
+        const preCode =
+          preErr && typeof preErr === 'object' && 'code' in preErr
+            ? String((preErr as { code?: unknown }).code ?? '')
+            : '';
+        if (preCode === '42501') {
+          return buildFailResult(missingUsageMessage);
+        }
+        throw preErr;
+      }
+
+      let migrationVersion = 0;
+      let migrationName: string | undefined;
+      try {
+        const migRes = await this.pool.query(
+          'SELECT version, name FROM public.schema_migrations ORDER BY version DESC LIMIT 1'
+        );
+        const topRow = migRes.rows[0] as { version?: number; name?: string } | undefined;
+        migrationVersion = Number(topRow?.version ?? 0);
+        migrationName = typeof topRow?.name === 'string' ? topRow.name : undefined;
+      } catch (migErr) {
+        const sqlState =
+          migErr && typeof migErr === 'object' && 'code' in migErr
+            ? String((migErr as { code?: unknown }).code ?? '')
+            : '';
+        // Runtime roles (focus_app_service / focus_app_runtime) intentionally lack SELECT on
+        // public.schema_migrations after Migration 007+. Verify relational readiness via pg_catalog.
+        if (sqlState === '42501') {
+          return await probeLeastPrivilegeCatalog();
+        }
+        if (sqlState === '42P01') {
+          return buildFailResult(uninitializedMessage);
+        }
+        throw migErr;
+      }
 
       let jsonbRuntimeDecommissioned = migrationVersion >= 16;
       try {
@@ -331,8 +465,22 @@ export class PgRelationalContext {
                JOIN pg_namespace n ON n.oid = p.pronamespace
                WHERE n.nspname = 'public' AND p.proname = 'auth_init_session_context'
              ) AS has_ctx,
-             COALESCE(has_function_privilege(current_user, 'public.runtime_app_state_load(text)', 'EXECUTE'), FALSE) AS load_exec,
-             COALESCE(has_function_privilege(current_user, 'public.runtime_app_state_save(text, bigint, jsonb)', 'EXECUTE'), FALSE) AS save_exec`
+             COALESCE(
+               CASE
+                 WHEN to_regprocedure('public.runtime_app_state_load(text)') IS NOT NULL
+                 THEN has_function_privilege(current_user, 'public.runtime_app_state_load(text)', 'EXECUTE')
+                 ELSE FALSE
+               END,
+               FALSE
+             ) AS load_exec,
+             COALESCE(
+               CASE
+                 WHEN to_regprocedure('public.runtime_app_state_save(text, bigint, jsonb)') IS NOT NULL
+                 THEN has_function_privilege(current_user, 'public.runtime_app_state_save(text, bigint, jsonb)', 'EXECUTE')
+                 ELSE FALSE
+               END,
+               FALSE
+             ) AS save_exec`
         );
         const cap = capRes.rows[0] as
           | { has_ctx?: boolean; load_exec?: boolean; save_exec?: boolean }
@@ -360,20 +508,13 @@ export class PgRelationalContext {
         ...(ok
           ? {}
           : {
-              error: `Stage 2B.9 relational migration 016 required (detected version=${migrationVersion}, decommissioned=${jsonbRuntimeDecommissioned}).`,
+              error: `Stage 2B.9 relational migration 016+ required (detected version=${migrationVersion}, decommissioned=${jsonbRuntimeDecommissioned}).`,
             }),
       };
     } catch (err) {
-      return {
-        ok: false,
-        engine: 'postgresql',
-        mode: 'relational',
-        jsonbRuntimeDecommissioned: false,
-        latencyMs: Math.max(0, Date.now() - started),
-        revision: 0,
-        migrationVersion: 0,
-        error: err instanceof Error ? redactPostgresUri(err.message) : 'PostgreSQL health check failed.',
-      };
+      return buildFailResult(
+        err instanceof Error ? redactPostgresUri(err.message) : 'PostgreSQL health check failed.'
+      );
     }
   }
 

@@ -1,0 +1,316 @@
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { describe, it } from 'node:test';
+import { PgRelationalContext } from '../pg/pgContext.ts';
+import { runStartupMigrationsIfConfigured } from '../pg/pgMigrationBootstrap.ts';
+import type { PostgresPoolLike } from '../pgPersistentStore.ts';
+
+function makePgError(message: string, code: string): Error & { code: string } {
+  const err = new Error(message) as Error & { code: string };
+  err.code = code;
+  return err;
+}
+
+describe('Startup PostgreSQL migration bootstrap & relational ping() guards', () => {
+  it('01. ping() reports clear uninitialized-schema error when public.schema_migrations does not exist', async () => {
+    const queries: string[] = [];
+    const pool: PostgresPoolLike = {
+      connect: async () => {
+        throw new Error('not used');
+      },
+      query: async (sql: string) => {
+        queries.push(sql);
+        if (sql.includes("to_regclass('public.schema_migrations')")) {
+          return { rows: [{ has_public_usage: true, has_table: false }], rowCount: 1 } as never;
+        }
+        throw new Error(`Unexpected SQL: ${sql}`);
+      },
+      end: async () => undefined,
+    };
+
+    const ctx = await PgRelationalContext.connect({
+      connectionString: 'postgresql://focus_app_service:pw@127.0.0.1:5432/vanta_test',
+      pool,
+    });
+    const health = await ctx.ping();
+    assert.equal(health.ok, false);
+    assert.equal(health.migrationVersion, 0);
+    assert.equal(health.jsonbRuntimeDecommissioned, false);
+    assert.match(health.error ?? '', /public\.schema_migrations does not exist/);
+    assert.match(health.error ?? '', /bootstrap_roles\.sql/);
+    assert.match(health.error ?? '', /DATABASE_URL_MIGRATOR/);
+    assert.equal(queries.length, 1, 'Must never SELECT from public.schema_migrations when to_regclass is false');
+  });
+
+  it('02. ping() reports missing public USAGE privilege clearly', async () => {
+    const pool: PostgresPoolLike = {
+      connect: async () => {
+        throw new Error('not used');
+      },
+      query: async (sql: string) => {
+        if (sql.includes("has_schema_privilege(current_user, 'public', 'USAGE')")) {
+          return { rows: [{ has_public_usage: false, has_table: false }], rowCount: 1 } as never;
+        }
+        throw new Error(`Unexpected SQL: ${sql}`);
+      },
+      end: async () => undefined,
+    };
+
+    const ctx = await PgRelationalContext.connect({
+      connectionString: 'postgresql://focus_app_service:pw@127.0.0.1:5432/vanta_test',
+      pool,
+    });
+    const health = await ctx.ping();
+    assert.equal(health.ok, false);
+    assert.match(health.error ?? '', /USAGE privilege on schema public/);
+  });
+
+  it('03. ping() gracefully handles SQLSTATE 42P01 if schema_migrations vanishes between checks', async () => {
+    const pool: PostgresPoolLike = {
+      connect: async () => {
+        throw new Error('not used');
+      },
+      query: async (sql: string) => {
+        if (sql.includes("to_regclass('public.schema_migrations')")) {
+          return { rows: [{ has_public_usage: true, has_table: true }], rowCount: 1 } as never;
+        }
+        if (sql.includes('FROM public.schema_migrations')) {
+          throw makePgError('relation "public.schema_migrations" does not exist', '42P01');
+        }
+        throw new Error(`Unexpected SQL: ${sql}`);
+      },
+      end: async () => undefined,
+    };
+
+    const ctx = await PgRelationalContext.connect({
+      connectionString: 'postgresql://focus_app_service:pw@127.0.0.1:5432/vanta_test',
+      pool,
+    });
+    const health = await ctx.ping();
+    assert.equal(health.ok, false);
+    assert.equal(health.migrationVersion, 0);
+    assert.match(health.error ?? '', /public\.schema_migrations does not exist/);
+  });
+
+  it('04. ping() verifies migrations 016–018 via pg_catalog under least-privilege 42501', async () => {
+    const pool: PostgresPoolLike = {
+      connect: async () => {
+        throw new Error('not used');
+      },
+      query: async (sql: string) => {
+        if (sql.includes("to_regclass('public.schema_migrations')")) {
+          return { rows: [{ has_public_usage: true, has_table: true }], rowCount: 1 } as never;
+        }
+        if (sql.includes('FROM public.schema_migrations')) {
+          throw makePgError('permission denied for table schema_migrations', '42501');
+        }
+        if (sql.includes('auth_init_session_context') && sql.includes('has_018')) {
+          return {
+            rows: [
+              {
+                has_ctx: true,
+                load_exec: false,
+                save_exec: false,
+                has_017: true,
+                has_018: true,
+              },
+            ],
+            rowCount: 1,
+          } as never;
+        }
+        throw new Error(`Unexpected SQL: ${sql}`);
+      },
+      end: async () => undefined,
+    };
+
+    const ctx = await PgRelationalContext.connect({
+      connectionString: 'postgresql://focus_app_service:pw@127.0.0.1:5432/vanta_test',
+      pool,
+    });
+    const health = await ctx.ping();
+    assert.equal(health.ok, true);
+    assert.equal(health.migrationVersion, 18);
+    assert.equal(health.jsonbRuntimeDecommissioned, true);
+  });
+
+  it('05. ping() fails closed on non-42501 errors and when legacy JSONB RPC remains executable', async () => {
+    const failPool: PostgresPoolLike = {
+      connect: async () => {
+        throw new Error('not used');
+      },
+      query: async (sql: string) => {
+        if (sql.includes("to_regclass('public.schema_migrations')")) {
+          return { rows: [{ has_public_usage: true, has_table: true }], rowCount: 1 } as never;
+        }
+        throw makePgError('connection reset by peer', '08006');
+      },
+      end: async () => undefined,
+    };
+
+    const failCtx = await PgRelationalContext.connect({
+      connectionString: 'postgresql://focus_app_service:pw@127.0.0.1:5432/vanta_test',
+      pool: failPool,
+    });
+    const failHealth = await failCtx.ping();
+    assert.equal(failHealth.ok, false);
+    assert.equal(failHealth.migrationVersion, 0);
+
+    const legacyPool: PostgresPoolLike = {
+      connect: async () => {
+        throw new Error('not used');
+      },
+      query: async (sql: string) => {
+        if (sql.includes("to_regclass('public.schema_migrations')")) {
+          return { rows: [{ has_public_usage: true, has_table: true }], rowCount: 1 } as never;
+        }
+        if (sql.includes('FROM public.schema_migrations')) {
+          throw makePgError('permission denied for table schema_migrations', '42501');
+        }
+        return {
+          rows: [{ has_ctx: true, load_exec: true, save_exec: false, has_017: false, has_018: false }],
+          rowCount: 1,
+        } as never;
+      },
+      end: async () => undefined,
+    };
+    const legacyCtx = await PgRelationalContext.connect({
+      connectionString: 'postgresql://focus_app_service:pw@127.0.0.1:5432/vanta_test',
+      pool: legacyPool,
+    });
+    const legacyHealth = await legacyCtx.ping();
+    assert.equal(legacyHealth.ok, false);
+    assert.equal(legacyHealth.jsonbRuntimeDecommissioned, false);
+  });
+
+  it('06. runStartupMigrationsIfConfigured skips safely when migrator URL is unset or disabled (no DATABASE_URL fallback)', async () => {
+    const noUrl = await runStartupMigrationsIfConfigured({
+      env: { DATABASE_URL: 'postgresql://focus_app_service:pw@127.0.0.1:5432/vanta_test' },
+    });
+    assert.deepEqual(noUrl, {
+      executed: false,
+      reason: 'migrator_url_not_configured',
+      applied: [],
+      skipped: [],
+    });
+
+    const disabled = await runStartupMigrationsIfConfigured({
+      env: {
+        AUTO_RUN_MIGRATIONS: 'false',
+        DATABASE_URL_MIGRATOR: 'postgresql://focus_migrate_service:pw@127.0.0.1:5432/vanta_test',
+      },
+    });
+    assert.deepEqual(disabled, {
+      executed: false,
+      reason: 'disabled_by_env',
+      applied: [],
+      skipped: [],
+    });
+  });
+
+  it('07. runStartupMigrationsIfConfigured applies 001–018 via scripts/db/migrate.mjs and releases pool cleanly', async () => {
+    const committed = new Set<number>();
+    let ended = false;
+    let released = false;
+
+    const result = await runStartupMigrationsIfConfigured({
+      env: {
+        DATABASE_URL_MIGRATOR: 'postgresql://focus_migrate_service:SecretPass!@127.0.0.1:5432/vanta_test',
+      },
+      migrationsDir: path.resolve(process.cwd(), 'migrations'),
+      log: () => {},
+      createPool: () => ({
+        connect: async () => ({
+          release: () => {
+            released = true;
+          },
+          query: async (sql: string) => {
+            const t = sql.trim();
+            if (t.startsWith('SET statement_timeout') || t.startsWith('SET lock_timeout')) return { rows: [] };
+            if (t.includes('AS session_unsafe_attrs')) {
+              return {
+                rows: [
+                  {
+                    session_user: 'focus_migrate_service',
+                    current_user: 'focus_migrate_service',
+                    session_unsafe_attrs: false,
+                    migrator_unsafe_attrs: false,
+                  },
+                ],
+              };
+            }
+            if (t.startsWith('SELECT pg_advisory_lock(')) return { rows: [{ pg_advisory_lock: '' }] };
+            if (t.startsWith('SELECT pg_advisory_unlock(')) return { rows: [{ pg_advisory_unlock: true }] };
+            if (t === 'SET ROLE focus_migrator;') return { rows: [] };
+            if (t.includes('AS unsafe_attrs')) {
+              return {
+                rows: [
+                  {
+                    session_user: 'focus_migrate_service',
+                    current_user: 'focus_migrator',
+                    unsafe_attrs: false,
+                  },
+                ],
+              };
+            }
+            if (t.includes("to_regclass('public.schema_migrations')")) {
+              return { rows: [{ exists: committed.size > 0 }] };
+            }
+            if (t.startsWith('SELECT version FROM public.schema_migrations')) {
+              return {
+                rows: Array.from(committed)
+                  .sort((a, b) => a - b)
+                  .map((version) => ({ version })),
+              };
+            }
+            const m = t.match(/-- Atomic PostgreSQL 16 Wrapper for (?:Unmodified Migration (\d{3})|(\d{3})_)/);
+            if (m) {
+              committed.add(Number.parseInt(m[1] ?? m[2]!, 10));
+              return { rows: [] };
+            }
+            if (t.includes('FROM pg_policies')) return { rows: [] };
+            throw new Error(`Unexpected SQL in bootstrap test: ${t.slice(0, 120)}`);
+          },
+        }),
+        end: async () => {
+          ended = true;
+        },
+      }),
+    });
+
+    assert.equal(result.executed, true);
+    assert.deepEqual(
+      result.applied,
+      Array.from({ length: 18 }, (_, idx) => idx + 1)
+    );
+    assert.deepEqual(result.skipped, []);
+    assert.equal(released, true);
+    assert.equal(ended, true);
+  });
+
+  it('08. runStartupMigrationsIfConfigured redacts credentials in error messages', async () => {
+    await assert.rejects(
+      () =>
+        runStartupMigrationsIfConfigured({
+          env: {
+            DATABASE_URL_MIGRATOR: 'postgresql://focus_migrate_service:TopSecret99@127.0.0.1:5432/vanta_test',
+          },
+          createPool: () => ({
+            connect: async () => ({
+              release: () => {},
+              query: async () => {
+                throw new Error(
+                  'connection failed for postgresql://focus_migrate_service:TopSecret99@127.0.0.1:5432/vanta_test'
+                );
+              },
+            }),
+            end: async () => {},
+          }),
+        }),
+      (err: Error) => {
+        assert.ok(!err.message.includes('TopSecret99'), 'Password must be redacted');
+        assert.ok(err.message.includes('***@'));
+        return true;
+      }
+    );
+  });
+});
