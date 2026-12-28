@@ -114,8 +114,9 @@ export async function runStartupMigrationsIfConfigured(
     pool = new PoolCtor(poolConfig);
   }
 
-  const client = await pool.connect();
+  let client: MigrateClientLike | null = null;
   try {
+    client = await pool.connect();
     const result = await migrateMod.executeMigrationPlan({
       client,
       migrationsDir,
@@ -134,7 +135,7 @@ export async function runStartupMigrationsIfConfigured(
     );
     throw new Error(`Startup PostgreSQL migration failed: ${safeMsg}`);
   } finally {
-    client.release?.();
+    client?.release?.();
     await pool.end().catch(() => {});
   }
 }

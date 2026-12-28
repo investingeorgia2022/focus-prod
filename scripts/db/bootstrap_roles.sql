@@ -131,6 +131,20 @@ BEGIN
 END $$;
 
 -- 5. Schema `public` Lockdown & Ownership
+-- PostgreSQL 16-18 non-superuser CREATEROLE compatibility: transferring ownership
+-- requires SET privilege on the target role. Grant it temporarily if missing and
+-- revoke it at the end of Section 6.
+DO $$
+DECLARE
+  v_is_super BOOLEAN;
+BEGIN
+  SELECT rolsuper INTO v_is_super FROM pg_roles WHERE rolname = CURRENT_USER;
+  IF NOT COALESCE(v_is_super, FALSE) AND NOT pg_has_role(CURRENT_USER, 'focus_migrator', 'SET') THEN
+    EXECUTE format('GRANT focus_migrator TO %I WITH SET TRUE', CURRENT_USER);
+    PERFORM set_config('vanta.temp_migrator_set_grant', 'on', TRUE);
+  END IF;
+END $$;
+
 ALTER SCHEMA public OWNER TO focus_migrator;
 
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
@@ -224,6 +238,14 @@ BEGIN
       EXECUTE format('ALTER FUNCTION public.%I(%s) OWNER TO focus_migrator', fn_rec.proname, fn_rec.args);
     END IF;
   END LOOP;
+END $$;
+
+-- Clean up temporary non-superuser SET membership granted in Section 5
+DO $$
+BEGIN
+  IF current_setting('vanta.temp_migrator_set_grant', TRUE) = 'on' THEN
+    EXECUTE format('REVOKE focus_migrator FROM %I', CURRENT_USER);
+  END IF;
 END $$;
 
 -- 7. Fail-Closed Default Privileges for Future Migrations (008+)

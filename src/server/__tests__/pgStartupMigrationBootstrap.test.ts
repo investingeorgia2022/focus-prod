@@ -313,4 +313,32 @@ describe('Startup PostgreSQL migration bootstrap & relational ping() guards', ()
       }
     );
   });
+
+  it('09. runStartupMigrationsIfConfigured redacts credentials and closes pool when connect() fails', async () => {
+    let ended = false;
+    await assert.rejects(
+      () =>
+        runStartupMigrationsIfConfigured({
+          env: {
+            DATABASE_URL_MIGRATOR: 'postgresql://focus_migrate_service:ConnectSecret88@127.0.0.1:5432/vanta_test',
+          },
+          createPool: () => ({
+            connect: async () => {
+              throw new Error(
+                'self-signed cert for postgresql://focus_migrate_service:ConnectSecret88@127.0.0.1:5432/vanta_test'
+              );
+            },
+            end: async () => {
+              ended = true;
+            },
+          }),
+        }),
+      (err: Error) => {
+        assert.ok(!err.message.includes('ConnectSecret88'), 'Password must be redacted on connect failure');
+        assert.ok(err.message.includes('***@'));
+        return true;
+      }
+    );
+    assert.equal(ended, true, 'Pool must close cleanly when connect() throws');
+  });
 });

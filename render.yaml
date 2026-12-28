@@ -12,3 +12,7 @@ services:
         value: production
       - key: PORT
         value: "3000"
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_URL_MIGRATOR
+        sync: false
