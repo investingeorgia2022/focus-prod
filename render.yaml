@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: vanta-prod
+    runtime: docker
+    repo: https://github.com/investingeorgia2022/focus-prod
+    branch: main
+    autoDeploy: true
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "3000"

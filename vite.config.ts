@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { defineConfig } from 'vite';
@@ -7,12 +8,39 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   const rootDir = import.meta.dirname ?? process.cwd();
+  const pkgPath = path.resolve(rootDir, 'package.json');
+  const pkgVersion = (() => {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as { version?: string };
+      return parsed.version || '1.0.0';
+    } catch {
+      return '1.0.0';
+    }
+  })();
+  const commitShort = (
+    process.env.RENDER_GIT_COMMIT ||
+    process.env.GITHUB_SHA ||
+    ''
+  )
+    .trim()
+    .slice(0, 8);
+  const builtAt = new Date().toISOString();
+  const buildId =
+    process.env.VANTA_BUILD_ID?.trim() ||
+    `${pkgVersion}-${commitShort || builtAt.replace(/[-:.TZ]/g, '').slice(0, 14)}-${crypto
+      .randomBytes(3)
+      .toString('hex')}`;
+
   return {
+    define: {
+      __APP_VERSION__: JSON.stringify(pkgVersion),
+      __APP_BUILD_ID__: JSON.stringify(buildId),
+    },
     plugins: [
       react(),
       tailwindcss(),
       VitePWA({
-        registerType: 'autoUpdate',
+        registerType: 'prompt',
         includeAssets: ['icon.svg', 'apple-touch-icon.png'],
         manifest: {
           id: '/',
@@ -48,10 +76,20 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          cleanupOutdatedCaches: true,
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,jpg}'],
-          navigateFallbackDenylist: [/^\/api\//],
+          globIgnores: ['**/version.json'],
+          navigateFallbackDenylist: [/^\/api\//, /^\/version\.json$/],
           runtimeCaching: [
+            {
+              urlPattern: /\/version\.json(\?.*)?$/i,
+              handler: 'NetworkOnly',
+            },
+            {
+              urlPattern: /^\/api\//i,
+              handler: 'NetworkOnly',
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
@@ -87,6 +125,33 @@ export default defineConfig(() => {
           type: 'module',
         },
       }),
+      // Emits uncached build metadata so installed PWAs detect new Render deploys promptly.
+      {
+        name: 'emit-build-version',
+        apply: 'build',
+        closeBundle(error?: Error): void {
+          if (error) {
+            return;
+          }
+          const distDir = path.resolve(rootDir, 'dist');
+          if (!fs.existsSync(distDir)) {
+            return;
+          }
+          fs.writeFileSync(
+            path.join(distDir, 'version.json'),
+            JSON.stringify(
+              {
+                version: pkgVersion,
+                buildId,
+                builtAt,
+              },
+              null,
+              2
+            ),
+            'utf8'
+          );
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

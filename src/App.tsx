@@ -3,6 +3,7 @@ import { MotionConfig } from 'motion/react';
 import { useEffect } from 'react';
 import { AuthPortalModal } from './components/focus-ui/AuthPortalModal';
 import { AppSplashOverlay } from './components/pwa/PWAControls';
+import { PWAUpdateManager } from './components/pwa/PWAUpdateManager';
 import { ActivityView } from './components/views/ActivityView';
 import { AdminControlCenterView } from './components/views/AdminControlCenterView';
 import { BonusManagementView } from './components/views/BonusManagementView';
@@ -571,6 +572,7 @@ function FocusApplication() {
   return (
     <>
       <AppSplashOverlay />
+      <PWAUpdateManager />
       <PlatformShell
         activeSection={activeSection}
         pageKey={pageKey}

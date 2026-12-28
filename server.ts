@@ -3080,8 +3080,32 @@ async function startServer() {
         'Fatal production startup error: dist/index.html is missing. Run `npm run build` before starting in production.'
       );
     }
-    app.use(express.static(distPath));
+    const setNoCacheHeaders = (res: Response) => {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+    };
+    const noCacheNames = new Set([
+      'index.html',
+      'sw.js',
+      'registerSW.js',
+      'manifest.webmanifest',
+      'version.json',
+    ]);
+    app.use(
+      express.static(distPath, {
+        setHeaders(res, filePath) {
+          const base = path.basename(filePath);
+          if (noCacheNames.has(base)) {
+            setNoCacheHeaders(res);
+          } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          }
+        },
+      })
+    );
     app.get(/^\/(?!api(?:\/|$)).*/, (_req: Request, res: Response) => {
+      setNoCacheHeaders(res);
       res.sendFile(indexHtml);
     });
   }
