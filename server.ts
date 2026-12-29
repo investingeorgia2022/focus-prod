@@ -148,7 +148,10 @@ export function createFocusAppWithStore(
   const pgDb = isPostgresStore(db) ? db : null;
   const pgRelDb = isRelationalPostgresStore(db) ? db : null;
   const pgAuthRepo = pgRelDb ? pgRelDb.getAuthRepository() : null;
-  const service = new FocusBackendService(db, { emailDispatcher: options?.emailDispatcher });
+  const service = new FocusBackendService(db, {
+    emailDispatcher: options?.emailDispatcher,
+    ephemeralRelationalMode: Boolean(pgRelDb),
+  });
   const bonusService = new BonusBackendService(db);
   const competitiveGoalService = new CompetitiveGoalBackendService(db);
   const businessRoiService = new BusinessRoiService(db);

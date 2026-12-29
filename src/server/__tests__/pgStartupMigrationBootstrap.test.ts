@@ -899,4 +899,320 @@ describe('Startup PostgreSQL migration bootstrap & relational ping() guards', ()
     assert.equal(missingAclHealth.ok, false);
     assert.match(missingAclHealth.error ?? '', /focus_app_runtime itself is missing EXECUTE/);
   });
+
+  it('19. createFocusAppWithStore initializes cleanly with a relational PostgreSQL store even when ROOT_PLATFORM_OWNER_PASSWORD is set and public baseline has zero tenant rows', async () => {
+    const cryptoMod = await import('node:crypto');
+    const { createRelationalPostgresFocusDatabase } = await import('../pg/pgRelationalFocusStore.ts');
+    const { createFocusAppWithStore } = await import('../../../server.ts');
+
+    const prevNodeEnv = process.env.NODE_ENV;
+    const prevSecret = process.env.AUTH_SESSION_SECRET;
+    const prevRootPw = process.env.ROOT_PLATFORM_OWNER_PASSWORD;
+    process.env.NODE_ENV = 'production';
+    process.env.AUTH_SESSION_SECRET = cryptoMod.randomBytes(32).toString('hex');
+    process.env.ROOT_PLATFORM_OWNER_PASSWORD = 'StrongTestPassword!9876';
+
+    const pool: PostgresPoolLike = {
+      connect: async () => ({
+        release: () => {},
+        query: async (sql: string) => {
+          if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') {
+            return { rows: [], rowCount: 0 } as never;
+          }
+          if (sql.includes('auth_get_runtime_policy')) {
+            return { rows: [{ setup_required: false, trial_enabled: true }], rowCount: 1 } as never;
+          }
+          if (sql.includes('public_get_bootstrap_plans')) {
+            return { rows: [], rowCount: 0 } as never;
+          }
+          throw new Error(`Unexpected baseline query: ${sql}`);
+        },
+      }),
+      query: async (sql: string) => {
+        if (sql.includes("to_regclass('public.schema_migrations')")) {
+          return { rows: [{ has_public_usage: true, has_table: true }], rowCount: 1 } as never;
+        }
+        if (sql.includes('FROM public.schema_migrations')) {
+          throw makePgError('permission denied for table schema_migrations', '42501');
+        }
+        if (sql.includes('has_app_runtime_usage') && sql.includes('runtime_role_plans_exec')) {
+          return {
+            rows: [
+              {
+                current_role_name: 'focus_app_service',
+                session_role_name: 'focus_app_service',
+                is_app_runtime_member: true,
+                has_app_runtime_usage: true,
+                role_inherit: true,
+                has_public_usage: true,
+                has_ctx: true,
+                has_016: true,
+                ctx_exec: true,
+                policy_exec: true,
+                plans_exec: true,
+                runtime_role_ctx_exec: true,
+                runtime_role_policy_exec: true,
+                runtime_role_plans_exec: true,
+                load_exec: false,
+                save_exec: false,
+                has_017: true,
+                has_018: true,
+              },
+            ],
+            rowCount: 1,
+          } as never;
+        }
+        throw new Error(`Unexpected pool query: ${sql}`);
+      },
+      end: async () => undefined,
+    };
+
+    const store = await createRelationalPostgresFocusDatabase({
+      connectionString: 'postgresql://focus_app_service:pw@127.0.0.1:5432/vanta_prod',
+      pool,
+      requireDecommissionedJsonb: true,
+    });
+
+    try {
+      const app = createFocusAppWithStore(store);
+      const server = app.listen(0, '127.0.0.1');
+      await new Promise<void>((resolve, reject) => {
+        server.once('listening', () => resolve());
+        server.once('error', reject);
+      });
+      try {
+        const addr = server.address();
+        assert.ok(addr && typeof addr === 'object');
+        const readyRes = await fetch(`http://127.0.0.1:${addr.port}/api/health/ready`);
+        assert.equal(readyRes.status, 200);
+        const healthRes = await fetch(`http://127.0.0.1:${addr.port}/api/health`);
+        assert.equal(healthRes.status, 200);
+      } finally {
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+      }
+    } finally {
+      await store.close();
+      if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = prevNodeEnv;
+      if (prevSecret === undefined) delete process.env.AUTH_SESSION_SECRET;
+      else process.env.AUTH_SESSION_SECRET = prevSecret;
+      if (prevRootPw === undefined) delete process.env.ROOT_PLATFORM_OWNER_PASSWORD;
+      else process.env.ROOT_PLATFORM_OWNER_PASSWORD = prevRootPw;
+    }
+  });
+
+  it('20. Direct FocusBackendService(relationalStore) skips startup migrations, while unauthenticated store.update()/transact() still fail closed with RELATIONAL_SESSION_CONTEXT_REQUIRED', async () => {
+    const { createRelationalPostgresFocusDatabase } = await import('../pg/pgRelationalFocusStore.ts');
+    const { FocusBackendService } = await import('../focusBackend.ts');
+
+    const prevRootPw = process.env.ROOT_PLATFORM_OWNER_PASSWORD;
+    process.env.ROOT_PLATFORM_OWNER_PASSWORD = 'StrongTestPassword!9876';
+
+    const pool: PostgresPoolLike = {
+      connect: async () => ({
+        release: () => {},
+        query: async (sql: string) => {
+          if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') {
+            return { rows: [], rowCount: 0 } as never;
+          }
+          if (sql.includes('auth_get_runtime_policy')) {
+            return { rows: [{ setup_required: false, trial_enabled: true }], rowCount: 1 } as never;
+          }
+          if (sql.includes('public_get_bootstrap_plans')) {
+            return { rows: [], rowCount: 0 } as never;
+          }
+          throw new Error(`Unexpected baseline query: ${sql}`);
+        },
+      }),
+      query: async (sql: string) => {
+        if (sql.includes("to_regclass('public.schema_migrations')")) {
+          return { rows: [{ has_public_usage: true, has_table: true }], rowCount: 1 } as never;
+        }
+        if (sql.includes('FROM public.schema_migrations')) {
+          throw makePgError('permission denied for table schema_migrations', '42501');
+        }
+        if (sql.includes('has_app_runtime_usage') && sql.includes('runtime_role_plans_exec')) {
+          return {
+            rows: [
+              {
+                current_role_name: 'focus_app_service',
+                session_role_name: 'focus_app_service',
+                is_app_runtime_member: true,
+                has_app_runtime_usage: true,
+                role_inherit: true,
+                has_public_usage: true,
+                has_ctx: true,
+                has_016: true,
+                ctx_exec: true,
+                policy_exec: true,
+                plans_exec: true,
+                runtime_role_ctx_exec: true,
+                runtime_role_policy_exec: true,
+                runtime_role_plans_exec: true,
+                load_exec: false,
+                save_exec: false,
+                has_017: true,
+                has_018: true,
+              },
+            ],
+            rowCount: 1,
+          } as never;
+        }
+        throw new Error(`Unexpected pool query: ${sql}`);
+      },
+      end: async () => undefined,
+    };
+
+    const store = await createRelationalPostgresFocusDatabase({
+      connectionString: 'postgresql://focus_app_service:pw@127.0.0.1:5432/vanta_prod',
+      pool,
+      requireDecommissionedJsonb: true,
+    });
+
+    try {
+      // Constructing without passing ephemeralRelationalMode must NOT run legacy JSON mutations
+      const service = new FocusBackendService(store);
+      assert.ok(service);
+
+      // Unauthenticated mutations MUST still fail closed outside a session context
+      assert.throws(
+        () => store.update((draft) => draft.organizations.length),
+        (err: unknown) =>
+          err instanceof Error &&
+          (err as { code?: string }).code === 'RELATIONAL_SESSION_CONTEXT_REQUIRED'
+      );
+      await assert.rejects(
+        () => store.transact(async (draft) => draft.organizations.length),
+        (err: unknown) =>
+          err instanceof Error &&
+          (err as { code?: string }).code === 'RELATIONAL_SESSION_CONTEXT_REQUIRED'
+      );
+      // Even inside runWithRequestContext, without hydrateRequestSession mutations must fail closed
+      assert.throws(
+        () =>
+          store.runWithRequestContext(() =>
+            store.update((draft) => draft.organizations.length)
+          ),
+        (err: unknown) =>
+          err instanceof Error &&
+          (err as { code?: string }).code === 'RELATIONAL_SESSION_CONTEXT_REQUIRED'
+      );
+    } finally {
+      await store.close();
+      if (prevRootPw === undefined) delete process.env.ROOT_PLATFORM_OWNER_PASSWORD;
+      else process.env.ROOT_PLATFORM_OWNER_PASSWORD = prevRootPw;
+    }
+  });
+
+  it('21. Relational store permits update() only after hydrateRequestSession establishes auth_init_session_context, and isolates state from outside reads', async () => {
+    const { createRelationalPostgresFocusDatabase } = await import('../pg/pgRelationalFocusStore.ts');
+    const seenSessionCalls: string[] = [];
+    const rawToken = 'tok_rls_session_test_1234567890abcdef';
+
+    const pool: PostgresPoolLike = {
+      connect: async () => ({
+        release: () => {},
+        query: async (sql: string) => {
+          if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') {
+            return { rows: [], rowCount: 0 } as never;
+          }
+          if (sql.includes('auth_init_session_context')) {
+            seenSessionCalls.push(sql);
+            return {
+              rows: [
+                {
+                  user_id: 'usr-platform-root-test',
+                  organization_id: 'org-platform-root',
+                  role: 'platform:platform_admin',
+                  domain: 'platform',
+                  step_up_verified_until: null,
+                },
+              ],
+              rowCount: 1,
+            } as never;
+          }
+          if (sql.includes('auth_get_runtime_policy')) {
+            return { rows: [{ setup_required: false, trial_enabled: true }], rowCount: 1 } as never;
+          }
+          if (sql.includes('public_get_bootstrap_plans')) {
+            return { rows: [], rowCount: 0 } as never;
+          }
+          // Return empty rows for remaining read-only hydration queries in platform owner scope
+          return { rows: [], rowCount: 0 } as never;
+        },
+      }),
+      query: async (sql: string) => {
+        if (sql.includes("to_regclass('public.schema_migrations')")) {
+          return { rows: [{ has_public_usage: true, has_table: true }], rowCount: 1 } as never;
+        }
+        if (sql.includes('FROM public.schema_migrations')) {
+          throw makePgError('permission denied for table schema_migrations', '42501');
+        }
+        if (sql.includes('has_app_runtime_usage') && sql.includes('runtime_role_plans_exec')) {
+          return {
+            rows: [
+              {
+                current_role_name: 'focus_app_service',
+                session_role_name: 'focus_app_service',
+                is_app_runtime_member: true,
+                has_app_runtime_usage: true,
+                role_inherit: true,
+                has_public_usage: true,
+                has_ctx: true,
+                has_016: true,
+                ctx_exec: true,
+                policy_exec: true,
+                plans_exec: true,
+                runtime_role_ctx_exec: true,
+                runtime_role_policy_exec: true,
+                runtime_role_plans_exec: true,
+                load_exec: false,
+                save_exec: false,
+                has_017: true,
+                has_018: true,
+              },
+            ],
+            rowCount: 1,
+          } as never;
+        }
+        return { rows: [], rowCount: 0 } as never;
+      },
+      end: async () => undefined,
+    };
+
+    const store = await createRelationalPostgresFocusDatabase({
+      connectionString: 'postgresql://focus_app_service:pw@127.0.0.1:5432/vanta_prod',
+      pool,
+      requireDecommissionedJsonb: true,
+    });
+
+    try {
+      await store.runWithRequestContext(async () => {
+        const sCtx = await store.hydrateRequestSession(rawToken);
+        assert.equal(sCtx.userId, 'usr-platform-root-test');
+        assert.equal(sCtx.role, 'platform:platform_admin');
+        store.update((draft) => {
+          draft.notifications.push({
+            id: 'notif-rls-isolated',
+            organizationId: 'org-platform-root',
+            userId: 'usr-platform-root-test',
+            title: 'Isolated',
+            message: 'Scoped to request context',
+            type: 'system',
+            read: false,
+            createdAt: new Date().toISOString(),
+          } as never);
+        });
+        assert.equal(store.read().notifications.length, 1);
+      });
+      assert.ok(seenSessionCalls.length >= 1, 'hydrateRequestSession must invoke auth_init_session_context');
+      assert.equal(
+        store.read().notifications.length,
+        0,
+        'Public baseline outside the request context must remain isolated'
+      );
+    } finally {
+      await store.close();
+    }
+  });
 });

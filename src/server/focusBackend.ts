@@ -2121,7 +2121,10 @@ export class FocusBackendService {
   ) {
     this.store = store;
     this.emailDispatcher = options?.emailDispatcher ?? sendTransactionalEmail;
-    if (!options?.ephemeralRelationalMode) {
+    const isRelationalStore =
+      (store as { engine?: string; mode?: string }).engine === 'postgresql' &&
+      (store as { engine?: string; mode?: string }).mode === 'relational';
+    if (!options?.ephemeralRelationalMode && !isRelationalStore) {
       this.syncCuratedCatalogDefaults();
       this.migrateEnterpriseCollections();
     }
