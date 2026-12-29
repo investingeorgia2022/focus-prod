@@ -12,7 +12,9 @@ describe('Automatic Deployment & PWA Update System', () => {
     assert.match(yaml, /branch:\s*main/);
     assert.match(yaml, /runtime:\s*docker/);
     assert.match(yaml, /healthCheckPath:\s*\/api\/health/);
-    assert.doesNotMatch(yaml, /DATABASE_URL|PASSWORD|SECRET|API_KEY/);
+    assert.match(yaml, /key:\s*DATABASE_URL\s*\n\s*sync:\s*false/);
+    assert.match(yaml, /key:\s*DATABASE_URL_MIGRATOR\s*\n\s*sync:\s*false/);
+    assert.doesNotMatch(yaml, /postgres(?:ql)?:\/\/|value:\s*["']?[^\n]*secret|PASSWORD|API_KEY/i);
   });
 
   it('dist/version.json is emitted and excluded from SW precache', () => {

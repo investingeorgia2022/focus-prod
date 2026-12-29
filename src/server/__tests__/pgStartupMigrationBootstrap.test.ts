@@ -341,4 +341,31 @@ describe('Startup PostgreSQL migration bootstrap & relational ping() guards', ()
     );
     assert.equal(ended, true, 'Pool must close cleanly when connect() throws');
   });
+
+  it('10. runStartupMigrationsIfConfigured fails closed in production when DATABASE_URL_MIGRATOR is missing', async () => {
+    await assert.rejects(
+      () =>
+        runStartupMigrationsIfConfigured({
+          env: {
+            NODE_ENV: 'production',
+            DATABASE_URL: 'postgresql://focus_app_service:pw@127.0.0.1:5432/vanta_prod',
+          },
+        }),
+      /DATABASE_URL_MIGRATOR is required when NODE_ENV=production/
+    );
+
+    const explicitDisable = await runStartupMigrationsIfConfigured({
+      env: {
+        NODE_ENV: 'production',
+        AUTO_RUN_MIGRATIONS: 'false',
+        DATABASE_URL: 'postgresql://focus_app_service:pw@127.0.0.1:5432/vanta_prod',
+      },
+    });
+    assert.deepEqual(explicitDisable, {
+      executed: false,
+      reason: 'disabled_by_env',
+      applied: [],
+      skipped: [],
+    });
+  });
 });

@@ -90,6 +90,11 @@ export async function runStartupMigrationsIfConfigured(
 
   const rawMigratorUrl = env.DATABASE_URL_MIGRATOR?.trim();
   if (!rawMigratorUrl) {
+    if (env.NODE_ENV === 'production') {
+      throw new Error(
+        'Fatal production startup error: DATABASE_URL_MIGRATOR is required when NODE_ENV=production so migrations run automatically before the server starts (refusing silent skip or fallback to DATABASE_URL). Run scripts/db/bootstrap_roles.sql once as the database owner and configure DATABASE_URL_MIGRATOR in Render, or set AUTO_RUN_MIGRATIONS=false only when migrations run in a dedicated pre-deploy/CI job.'
+      );
+    }
     return {
       executed: false,
       reason: 'migrator_url_not_configured',

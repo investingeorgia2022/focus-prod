@@ -3001,11 +3001,17 @@ async function startServer() {
         structuredLog('info', 'pg_migrations_completed', {
           applied: migrationResult.applied,
           skippedCount: migrationResult.skipped.length,
+          totalCount: migrationResult.applied.length + migrationResult.skipped.length,
         });
       } else {
         structuredLog('warn', 'pg_migrations_skipped', {
           reason: migrationResult.reason ?? 'unknown',
-          ...(migrationResult.reason === 'migrator_url_not_configured' && isProd
+          ...(migrationResult.reason === 'disabled_by_env'
+            ? {
+                detail:
+                  'AUTO_RUN_MIGRATIONS=false; migrations must already be applied by a dedicated pre-deploy or CI step before startup.',
+              }
+            : migrationResult.reason === 'migrator_url_not_configured' && isProd
             ? {
                 remediation:
                   'Run scripts/db/bootstrap_roles.sql once as the database owner, set a password for focus_migrate_service, and configure DATABASE_URL_MIGRATOR in Render Environment Variables so migrations 001–018 run automatically on startup.',
