@@ -108,8 +108,13 @@ describe('Startup PostgreSQL migration bootstrap & relational ping() guards', ()
           return {
             rows: [
               {
+                current_role_name: 'focus_app_service',
+                is_app_runtime_member: true,
                 has_ctx: true,
                 has_016: true,
+                ctx_exec: true,
+                policy_exec: true,
+                plans_exec: true,
                 load_exec: false,
                 save_exec: false,
                 has_017: true,
@@ -414,8 +419,13 @@ describe('Startup PostgreSQL migration bootstrap & relational ping() guards', ()
           return {
             rows: [
               {
+                current_role_name: 'focus_app_service',
+                is_app_runtime_member: true,
                 has_ctx: true,
                 has_016: true,
+                ctx_exec: true,
+                policy_exec: true,
+                plans_exec: true,
                 load_exec: false,
                 save_exec: false,
                 has_017: true,
@@ -525,5 +535,230 @@ describe('Startup PostgreSQL migration bootstrap & relational ping() guards', ()
       false,
       'Must never attempt CREATE/INSERT/UPDATE on deprecated focus_runtime_state after Migration 016'
     );
+  });
+
+  it('14. mapPgErrorToApi logs sanitized internal PG diagnostics (sqlState, target, stack) on 42501 without leaking credentials', async () => {
+    const { mapPgErrorToApi } = await import('../pg/pgContext.ts');
+    const captured: string[] = [];
+    const origError = console.error;
+    console.error = (...args: unknown[]) => {
+      captured.push(args.map((a) => String(a)).join(' '));
+    };
+    try {
+      const pgErr = Object.assign(
+        new Error('permission denied for function auth_get_runtime_policy via postgresql://focus_app_service:SuperSecret123@db.internal:5432/vanta'),
+        {
+          code: '42501',
+          schema: 'public',
+          table: 'platform_plans',
+          constraint: 'platform_plans_read_all',
+          routine: 'aclcheck_error',
+        }
+      );
+      const mapped = mapPgErrorToApi(pgErr, {
+        operation: 'withPublicTx',
+        sqlTarget: 'SELECT public.auth_get_runtime_policy()',
+      });
+      assert.equal(mapped.message, 'Permission denied by database security policy.');
+      assert.equal(captured.length, 1);
+      const parsed = JSON.parse(captured[0]) as Record<string, unknown>;
+      assert.equal(parsed.event, 'pg_error_diagnostic');
+      assert.equal(parsed.sqlState, '42501');
+      assert.equal(parsed.operation, 'withPublicTx');
+      assert.equal(parsed.sqlTarget, 'SELECT public.auth_get_runtime_policy()');
+      assert.equal(parsed.routine, 'aclcheck_error');
+      assert.equal(parsed.schema, 'public');
+      assert.ok(typeof parsed.stack === 'string' && parsed.stack.length > 0);
+      assert.equal(captured[0].includes('SuperSecret123'), false, 'Credentials must be redacted from logs');
+    } finally {
+      console.error = origError;
+    }
+  });
+
+  it('15. ping() fails closed with explicit role error when DATABASE_URL is not a member of focus_app_runtime or lacks RPC EXECUTE', async () => {
+    const wrongRolePool: PostgresPoolLike = {
+      connect: async () => {
+        throw new Error('not used');
+      },
+      query: async (sql: string) => {
+        if (sql.includes("to_regclass('public.schema_migrations')")) {
+          return { rows: [{ has_public_usage: true, has_table: true }], rowCount: 1 } as never;
+        }
+        if (sql.includes('FROM public.schema_migrations')) {
+          return { rows: [], rowCount: 0 } as never;
+        }
+        if (sql.includes('auth_get_runtime_policy') && sql.includes('has_018')) {
+          return {
+            rows: [
+              {
+                current_role_name: 'vanta_db_owner',
+                is_app_runtime_member: false,
+                has_ctx: true,
+                has_016: true,
+                ctx_exec: false,
+                policy_exec: false,
+                plans_exec: false,
+                load_exec: false,
+                save_exec: false,
+                has_017: true,
+                has_018: true,
+              },
+            ],
+            rowCount: 1,
+          } as never;
+        }
+        throw new Error(`Unexpected SQL: ${sql}`);
+      },
+      end: async () => undefined,
+    };
+
+    const ctx = await PgRelationalContext.connect({
+      connectionString: 'postgresql://vanta_db_owner:pw@127.0.0.1:5432/vanta_prod',
+      pool: wrongRolePool,
+    });
+    const health = await ctx.ping();
+    assert.equal(health.ok, false);
+    assert.match(health.error ?? '', /vanta_db_owner/);
+    assert.match(health.error ?? '', /focus_app_service/);
+    assert.match(health.error ?? '', /auth_get_runtime_policy/);
+    assert.match(health.error ?? '', /public_get_bootstrap_plans/);
+  });
+
+  it('16. createRelationalPostgresFocusDatabase loads public baseline sequentially via audited RPCs and never touches focus_runtime_state or platform_plans directly', async () => {
+    const { createRelationalPostgresFocusDatabase } = await import('../pg/pgRelationalFocusStore.ts');
+    const queries: string[] = [];
+    let activeQueries = 0;
+    let maxConcurrentQueries = 0;
+
+    const pool: PostgresPoolLike = {
+      connect: async () => ({
+        release: () => {},
+        query: async (sql: string) => {
+          queries.push(sql);
+          activeQueries += 1;
+          maxConcurrentQueries = Math.max(maxConcurrentQueries, activeQueries);
+          try {
+            await new Promise((r) => setTimeout(r, 2));
+            if (sql.includes('auth_get_runtime_policy')) {
+              return { rows: [{ setup_required: false, trial_enabled: true }], rowCount: 1 } as never;
+            }
+            if (sql.includes('public_get_bootstrap_plans')) {
+              return {
+                rows: [
+                  {
+                    tier: 'starter',
+                    name: 'Starter',
+                    monthly_price_usd: 199,
+                    annual_price_usd: 2149,
+                    included_seats: 25,
+                    max_teams: 3,
+                    allows_additional_seats: false,
+                    per_extra_seat_usd: 0,
+                    features: [],
+                    highlights: [],
+                    active: true,
+                  },
+                ],
+                rowCount: 1,
+              } as never;
+            }
+            if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') {
+              return { rows: [], rowCount: 0 } as never;
+            }
+            throw new Error(`Unexpected baseline query: ${sql}`);
+          } finally {
+            activeQueries -= 1;
+          }
+        },
+      }),
+      query: async (sql: string) => {
+        if (sql.includes("to_regclass('public.schema_migrations')")) {
+          return { rows: [{ has_public_usage: true, has_table: true }], rowCount: 1 } as never;
+        }
+        if (sql.includes('FROM public.schema_migrations')) {
+          throw makePgError('permission denied for table schema_migrations', '42501');
+        }
+        if (sql.includes('auth_get_runtime_policy') && sql.includes('has_018')) {
+          return {
+            rows: [
+              {
+                current_role_name: 'focus_app_service',
+                is_app_runtime_member: true,
+                has_ctx: true,
+                has_016: true,
+                ctx_exec: true,
+                policy_exec: true,
+                plans_exec: true,
+                load_exec: false,
+                save_exec: false,
+                has_017: true,
+                has_018: true,
+              },
+            ],
+            rowCount: 1,
+          } as never;
+        }
+        throw new Error(`Unexpected pool query: ${sql}`);
+      },
+      end: async () => undefined,
+    };
+
+    const store = await createRelationalPostgresFocusDatabase({
+      connectionString: 'postgresql://focus_app_service:pw@127.0.0.1:5432/vanta_prod',
+      pool,
+      requireDecommissionedJsonb: true,
+    });
+    assert.equal(store.mode, 'relational');
+    assert.equal(maxConcurrentQueries, 1, 'Transaction queries must execute sequentially on a single pg client');
+    assert.equal(
+      queries.some((q) => /FROM\s+public\.platform_plans/i.test(q)),
+      false,
+      'Public baseline should use public_get_bootstrap_plans() instead of direct platform_plans SELECT'
+    );
+    assert.equal(
+      queries.some((q) => /focus_runtime_state/i.test(q)),
+      false,
+      'Relational store must never touch legacy focus_runtime_state'
+    );
+    await store.close();
+  });
+
+  it('17. Legacy createPostgresFocusDatabase fails closed on Migration 016+ even if canExecRpc were true', async () => {
+    const { createPostgresFocusDatabase } = await import('../pgPersistentStore.ts');
+    const executed: string[] = [];
+    const pool: PostgresPoolLike = {
+      connect: async () => ({
+        release: () => {},
+        query: async (sql: string) => {
+          executed.push(sql);
+          if (sql.includes('has_016_relational')) {
+            return {
+              rows: [
+                {
+                  load_fn: 'public.runtime_app_state_load(text)',
+                  save_fn: 'public.runtime_app_state_save(text,bigint,jsonb)',
+                  has_016_relational: true,
+                },
+              ],
+              rowCount: 1,
+            } as never;
+          }
+          throw new Error(`Should never call legacy RPC or focus_runtime_state SQL: ${sql}`);
+        },
+      }),
+      query: async () => ({ rows: [], rowCount: 0 } as never),
+      end: async () => undefined,
+    };
+
+    await assert.rejects(
+      () =>
+        createPostgresFocusDatabase({
+          connectionString: 'postgresql://focus_app_service:pw@127.0.0.1:5432/vanta_prod',
+          poolFactory: () => pool,
+          createInitialState: () => ({ ok: true }),
+        }),
+      /decommissioned by Migration 016\+/
+    );
+    assert.equal(executed.length, 1, 'Must stop immediately after detecting Migration 016+');
   });
 });

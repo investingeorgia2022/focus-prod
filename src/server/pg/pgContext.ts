@@ -62,6 +62,62 @@ interface PgErrorShape {
   message?: string;
   constraint?: string;
   detail?: string;
+  hint?: string;
+  schema?: string;
+  table?: string;
+  column?: string;
+  where?: string;
+  routine?: string;
+  stack?: string;
+}
+
+export interface PgErrorContext {
+  readonly operation?: string;
+  readonly sqlTarget?: string;
+  readonly role?: string;
+}
+
+function extractSafeSqlTarget(sql: string | undefined): string | undefined {
+  if (!sql) return undefined;
+  const normalized = sql.replace(/\s+/g, ' ').trim();
+  const verbMatch = normalized.match(/^(SELECT|INSERT|UPDATE|DELETE|BEGIN|COMMIT|ROLLBACK|WITH)\b/i);
+  const targetMatch = normalized.match(/\b(?:FROM|INTO|UPDATE|TABLE|JOIN)\s+([a-zA-Z0-9_."$]+(?:\s*\(\))?)/i);
+  const verb = verbMatch ? verbMatch[1].toUpperCase() : 'SQL';
+  if (targetMatch) {
+    return `${verb} ${targetMatch[1]}`;
+  }
+  return verb;
+}
+
+function sanitizeDiagnosticText(value: unknown, maxLen = 400): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  const redacted = redactPostgresUri(trimmed);
+  return redacted.length > maxLen ? `${redacted.slice(0, maxLen)}…` : redacted;
+}
+
+function logPgDiagnosticError(err: unknown, pgErr: PgErrorShape, context?: PgErrorContext): void {
+  const payload = {
+    ts: new Date().toISOString(),
+    level: 'error',
+    event: 'pg_error_diagnostic',
+    operation: context?.operation ?? 'unknown',
+    sqlTarget: context?.sqlTarget,
+    role: context?.role,
+    sqlState: pgErr.code ? String(pgErr.code) : undefined,
+    schema: sanitizeDiagnosticText(pgErr.schema, 80),
+    table: sanitizeDiagnosticText(pgErr.table, 120),
+    column: sanitizeDiagnosticText(pgErr.column, 120),
+    constraint: sanitizeDiagnosticText(pgErr.constraint, 120),
+    routine: sanitizeDiagnosticText(pgErr.routine, 120),
+    message: sanitizeDiagnosticText(pgErr.message, 500),
+    detail: sanitizeDiagnosticText(pgErr.detail, 400),
+    hint: sanitizeDiagnosticText(pgErr.hint, 300),
+    where: sanitizeDiagnosticText(pgErr.where, 300),
+    stack: sanitizeDiagnosticText(err instanceof Error ? err.stack : pgErr.stack, 1200),
+  };
+  console.error(JSON.stringify(payload));
 }
 
 function toIsoOptional(value: unknown): string | undefined {
@@ -74,7 +130,7 @@ function toIsoOptional(value: unknown): string | undefined {
   return undefined;
 }
 
-export function mapPgErrorToApi(err: unknown): Error {
+export function mapPgErrorToApi(err: unknown, context?: PgErrorContext): Error {
   if (err instanceof ApiHttpError) {
     return err;
   }
@@ -127,10 +183,12 @@ export function mapPgErrorToApi(err: unknown): Error {
     return new ApiHttpError(403, 'ORG_ACCESS_BLOCKED', 'Organization access is currently restricted.');
   }
   if (upperMsg.includes('RUNTIME_APP_STATE_DECOMMISSIONED')) {
+    logPgDiagnosticError(err, pgErr, context);
     return new ApiHttpError(500, 'RUNTIME_APP_STATE_DECOMMISSIONED', 'Legacy JSONB state RPC is decommissioned in Stage 2B.9.');
   }
 
   if (code === '42501') {
+    logPgDiagnosticError(err, pgErr, context);
     return new ApiHttpError(403, 'FORBIDDEN', 'Permission denied by database security policy.');
   }
   if (code === 'P0002') {
@@ -144,8 +202,10 @@ export function mapPgErrorToApi(err: unknown): Error {
   }
 
   if (err instanceof Error) {
+    logPgDiagnosticError(err, pgErr, context);
     return new ApiHttpError(500, 'DATABASE_ERROR', process.env.NODE_ENV === 'production' ? 'Database operation failed.' : safeMsg);
   }
+  logPgDiagnosticError(err, pgErr, context);
   return new ApiHttpError(500, 'DATABASE_ERROR', 'Database operation failed.');
 }
 
@@ -196,15 +256,27 @@ export class PgRelationalContext {
     try {
       return (await this.pool.query(sql, params)) as unknown as PgQueryResult<T>;
     } catch (err) {
-      throw mapPgErrorToApi(err);
+      throw mapPgErrorToApi(err, {
+        operation: 'query',
+        sqlTarget: extractSafeSqlTarget(sql),
+      });
     }
   }
 
   async withPublicTx<T>(fn: (client: PgClientLike) => Promise<T>): Promise<T> {
     const client = (await this.pool.connect()) as unknown as PgClientLike;
+    let lastSqlTarget = 'BEGIN';
+    const trackedClient: PgClientLike = {
+      query: <TRes = Record<string, unknown>>(text: string, values?: unknown[]) => {
+        lastSqlTarget = extractSafeSqlTarget(text) ?? 'SQL';
+        return client.query<TRes>(text, values);
+      },
+      release: client.release?.bind(client),
+    };
     try {
       await client.query('BEGIN');
-      const result = await fn(client);
+      const result = await fn(trackedClient);
+      lastSqlTarget = 'COMMIT';
       await client.query('COMMIT');
       return result;
     } catch (err) {
@@ -213,7 +285,10 @@ export class PgRelationalContext {
       } catch {
         // Ignore rollback cleanup failure
       }
-      throw mapPgErrorToApi(err);
+      throw mapPgErrorToApi(err, {
+        operation: 'withPublicTx',
+        sqlTarget: lastSqlTarget,
+      });
     } finally {
       client.release?.();
     }
@@ -228,8 +303,17 @@ export class PgRelationalContext {
       throw new ApiHttpError(401, 'UNAUTHORIZED', 'Authentication session token is required.');
     }
     const client = (await this.pool.connect()) as unknown as PgClientLike;
+    let lastSqlTarget = 'BEGIN';
+    const trackedClient: PgClientLike = {
+      query: <TRes = Record<string, unknown>>(text: string, values?: unknown[]) => {
+        lastSqlTarget = extractSafeSqlTarget(text) ?? 'SQL';
+        return client.query<TRes>(text, values);
+      },
+      release: client.release?.bind(client),
+    };
     try {
       await client.query('BEGIN');
+      lastSqlTarget = 'SELECT public.auth_init_session_context';
       const res = await client.query<{
         user_id: string;
         organization_id: string;
@@ -253,7 +337,8 @@ export class PgRelationalContext {
         sessionHash: hashOpaqueSecret(token),
       };
 
-      const result = await fn(client, sessionCtx);
+      const result = await fn(trackedClient, sessionCtx);
+      lastSqlTarget = 'COMMIT';
       await client.query('COMMIT');
       return result;
     } catch (err) {
@@ -262,7 +347,10 @@ export class PgRelationalContext {
       } catch {
         // Ignore rollback cleanup failure
       }
-      throw mapPgErrorToApi(err);
+      throw mapPgErrorToApi(err, {
+        operation: 'withSessionTx',
+        sqlTarget: lastSqlTarget,
+      });
     } finally {
       client.release?.();
     }
@@ -333,6 +421,8 @@ export class PgRelationalContext {
     const probeLeastPrivilegeCatalog = async (): Promise<PgPingResult> => {
       const capRes = await this.pool.query(
         `SELECT
+           CURRENT_USER AS current_role_name,
+           pg_has_role(current_user, 'focus_app_runtime', 'MEMBER') AS is_app_runtime_member,
            EXISTS (
              SELECT 1 FROM pg_proc p
              JOIN pg_namespace n ON n.oid = p.pronamespace
@@ -343,6 +433,30 @@ export class PgRelationalContext {
              JOIN pg_namespace n ON n.oid = p.pronamespace
              WHERE n.nspname = 'public' AND p.proname = 'auth_get_runtime_policy'
            ) AS has_016,
+           COALESCE(
+             CASE
+               WHEN to_regprocedure('public.auth_init_session_context(text)') IS NOT NULL
+               THEN has_function_privilege(current_user, 'public.auth_init_session_context(text)', 'EXECUTE')
+               ELSE FALSE
+             END,
+             FALSE
+           ) AS ctx_exec,
+           COALESCE(
+             CASE
+               WHEN to_regprocedure('public.auth_get_runtime_policy()') IS NOT NULL
+               THEN has_function_privilege(current_user, 'public.auth_get_runtime_policy()', 'EXECUTE')
+               ELSE FALSE
+             END,
+             FALSE
+           ) AS policy_exec,
+           COALESCE(
+             CASE
+               WHEN to_regprocedure('public.public_get_bootstrap_plans()') IS NOT NULL
+               THEN has_function_privilege(current_user, 'public.public_get_bootstrap_plans()', 'EXECUTE')
+               ELSE FALSE
+             END,
+             FALSE
+           ) AS plans_exec,
            COALESCE(
              CASE
                WHEN to_regprocedure('public.runtime_app_state_load(text)') IS NOT NULL
@@ -367,8 +481,13 @@ export class PgRelationalContext {
       );
       const cap = capRes.rows[0] as
         | {
+            current_role_name?: string;
+            is_app_runtime_member?: boolean;
             has_ctx?: boolean;
             has_016?: boolean;
+            ctx_exec?: boolean;
+            policy_exec?: boolean;
+            plans_exec?: boolean;
             load_exec?: boolean;
             save_exec?: boolean;
             has_017?: boolean;
@@ -395,6 +514,35 @@ export class PgRelationalContext {
           migrationVersion: 0,
           error:
             'Stage 2B.9 relational migration 016+ is not verified under least-privilege runtime role (missing auth_init_session_context / auth_get_runtime_policy or legacy JSONB RPC execute privileges remain).',
+        };
+      }
+      const roleLabel =
+        typeof cap?.current_role_name === 'string' && cap.current_role_name.trim()
+          ? cap.current_role_name.trim()
+          : 'unknown';
+      const missingExec: string[] = [];
+      if (cap?.ctx_exec === false) missingExec.push('public.auth_init_session_context(text)');
+      if (cap?.policy_exec === false) missingExec.push('public.auth_get_runtime_policy()');
+      if (cap?.plans_exec === false) missingExec.push('public.public_get_bootstrap_plans()');
+      if (cap?.is_app_runtime_member === false || missingExec.length > 0) {
+        const parts: string[] = [];
+        if (cap?.is_app_runtime_member === false) {
+          parts.push(
+            `DATABASE_URL is connected as "${roleLabel}", which is not a member of focus_app_runtime (configure DATABASE_URL to use focus_app_service, not the database owner role)`
+          );
+        }
+        if (missingExec.length > 0) {
+          parts.push(`missing EXECUTE privilege on ${missingExec.join(', ')}`);
+        }
+        return {
+          ok: false,
+          engine: 'postgresql',
+          mode: 'relational',
+          jsonbRuntimeDecommissioned: true,
+          latencyMs,
+          revision: derivedVersion,
+          migrationVersion: derivedVersion,
+          error: `PostgreSQL runtime role verification failed: ${parts.join('; ')}.`,
         };
       }
       return {

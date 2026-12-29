@@ -108,10 +108,8 @@ export async function createRelationalPostgresFocusDatabase(
 
   const refreshPublicBaseline = async (): Promise<void> => {
     await ctx.withPublicTx(async (client) => {
-      const [policyRes, plansRes] = await Promise.all([
-        client.query('SELECT * FROM public.auth_get_runtime_policy()'),
-        client.query('SELECT * FROM public.platform_plans ORDER BY monthly_price_usd ASC'),
-      ]);
+      const policyRes = await client.query('SELECT * FROM public.auth_get_runtime_policy()');
+      const plansRes = await client.query('SELECT * FROM public.public_get_bootstrap_plans()');
       const next = emptyFocusDb(policyRowToPlatformSettings(policyRes.rows[0]));
       next.platformPlans = plansRes.rows.map(rowToPlatformPlan);
       publicBaseline = next;

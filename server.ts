@@ -3180,7 +3180,19 @@ if (import.meta.url === entryHref) {
   startServer().catch((err) => {
     const safeMessage =
       err instanceof Error ? redactPostgresUri(err.message) : 'Fatal server startup error.';
-    structuredLog('error', 'server_startup_failed', { error: safeMessage });
+    const safeCode =
+      err && typeof err === 'object' && 'code' in err
+        ? String((err as { code?: unknown }).code ?? '')
+        : undefined;
+    const safeStack =
+      err instanceof Error && typeof err.stack === 'string'
+        ? redactPostgresUri(err.stack).slice(0, 1500)
+        : undefined;
+    structuredLog('error', 'server_startup_failed', {
+      error: safeMessage,
+      ...(safeCode ? { code: safeCode } : {}),
+      ...(safeStack ? { stack: safeStack } : {}),
+    });
     console.error(safeMessage);
     process.exit(1);
   });

@@ -376,6 +376,12 @@ export async function createPostgresFocusDatabase<TState>(params: {
              WHERE n.nspname = 'public' AND p.proname = 'auth_get_runtime_policy'
            ) AS has_016_relational`
       );
+      if (fnCheck.rows[0]?.has_016_relational) {
+        throw new Error(
+          'Legacy JSONB runtime store (public.focus_runtime_state) is decommissioned by Migration 016+. Use createRelationalPostgresFocusDatabase() instead.'
+        );
+      }
+
       const hasRpc = Boolean(fnCheck.rows[0]?.load_fn && fnCheck.rows[0]?.save_fn);
       let canExecRpc = false;
       if (hasRpc) {
@@ -412,12 +418,6 @@ export async function createPostgresFocusDatabase<TState>(params: {
         stagedState = committedState;
         stagedRevision = committedRevision;
         return;
-      }
-
-      if (fnCheck.rows[0]?.has_016_relational) {
-        throw new Error(
-          'Legacy JSONB runtime store (public.focus_runtime_state) is decommissioned by Migration 016+. Use createRelationalPostgresFocusDatabase() instead.'
-        );
       }
 
       // Check if hardened RBAC schema exists without Migration 015
