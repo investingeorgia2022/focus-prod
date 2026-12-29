@@ -288,8 +288,10 @@ REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC;
 RESET ROLE;
 
 -- 7. Fail-Closed Default Privileges for Migrations (001–018+)
--- Executed while temporary non-superuser SET memberships on both `focus_migrator`
--- and `focus_definer` are active so PostgreSQL 16–18 permits `FOR ROLE ...`.
+-- Execute each block AS the target role via `SET LOCAL ROLE ...` so PostgreSQL 16–18
+-- satisfies `has_privs_of_role(GetUserId(), roleId)` even when the executor only holds
+-- temporary `SET` membership (without `INHERIT`).
+SET LOCAL ROLE focus_migrator;
 ALTER DEFAULT PRIVILEGES FOR ROLE focus_migrator IN SCHEMA public
   REVOKE ALL ON TABLES FROM PUBLIC, focus_app_runtime, focus_webhook_runtime;
 ALTER DEFAULT PRIVILEGES FOR ROLE focus_migrator IN SCHEMA public
@@ -297,12 +299,35 @@ ALTER DEFAULT PRIVILEGES FOR ROLE focus_migrator IN SCHEMA public
 ALTER DEFAULT PRIVILEGES FOR ROLE focus_migrator IN SCHEMA public
   REVOKE ALL ON FUNCTIONS FROM PUBLIC, focus_app_runtime, focus_webhook_runtime;
 
+-- Temporarily grant `CREATE` on `public` to `focus_definer` only if missing so
+-- schema-scoped `ALTER DEFAULT PRIVILEGES` succeeds across PostgreSQL 16–18,
+-- then immediately revoke it below before COMMIT (preserving Migration 016 invariants).
+DO $$
+BEGIN
+  IF NOT has_schema_privilege('focus_definer', 'public', 'CREATE') THEN
+    GRANT CREATE ON SCHEMA public TO focus_definer;
+    PERFORM set_config('vanta.temp_definer_schema_create', 'on', TRUE);
+  END IF;
+END $$;
+RESET ROLE;
+
+SET LOCAL ROLE focus_definer;
 ALTER DEFAULT PRIVILEGES FOR ROLE focus_definer IN SCHEMA public
   REVOKE ALL ON TABLES FROM PUBLIC, focus_app_runtime, focus_webhook_runtime;
 ALTER DEFAULT PRIVILEGES FOR ROLE focus_definer IN SCHEMA public
   REVOKE ALL ON SEQUENCES FROM PUBLIC, focus_app_runtime, focus_webhook_runtime;
 ALTER DEFAULT PRIVILEGES FOR ROLE focus_definer IN SCHEMA public
   REVOKE ALL ON FUNCTIONS FROM PUBLIC, focus_app_runtime, focus_webhook_runtime;
+RESET ROLE;
+
+SET LOCAL ROLE focus_migrator;
+DO $$
+BEGIN
+  IF current_setting('vanta.temp_definer_schema_create', TRUE) = 'on' THEN
+    REVOKE CREATE ON SCHEMA public FROM focus_definer;
+  END IF;
+END $$;
+RESET ROLE;
 
 -- 8. Clean Up Temporary Non-Superuser Privileges (After Section 7 Succeeds)
 -- Uses PostgreSQL 16–18 `REVOKE SET OPTION FOR` so the creator's `ADMIN OPTION`
