@@ -362,10 +362,19 @@ export async function createPostgresFocusDatabase<TState>(params: {
   const detectModeAndHydrate = async (): Promise<void> => {
     const client = await pool.connect();
     try {
-      const fnCheck = await client.query<{ load_fn: string | null; save_fn: string | null }>(
+      const fnCheck = await client.query<{
+        load_fn: string | null;
+        save_fn: string | null;
+        has_016_relational?: boolean;
+      }>(
         `SELECT
            to_regprocedure('public.runtime_app_state_load(text)')::text AS load_fn,
-           to_regprocedure('public.runtime_app_state_save(text, bigint, jsonb)')::text AS save_fn`
+           to_regprocedure('public.runtime_app_state_save(text, bigint, jsonb)')::text AS save_fn,
+           EXISTS (
+             SELECT 1 FROM pg_proc p
+             JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE n.nspname = 'public' AND p.proname = 'auth_get_runtime_policy'
+           ) AS has_016_relational`
       );
       const hasRpc = Boolean(fnCheck.rows[0]?.load_fn && fnCheck.rows[0]?.save_fn);
       let canExecRpc = false;
@@ -405,17 +414,39 @@ export async function createPostgresFocusDatabase<TState>(params: {
         return;
       }
 
+      if (fnCheck.rows[0]?.has_016_relational) {
+        throw new Error(
+          'Legacy JSONB runtime store (public.focus_runtime_state) is decommissioned by Migration 016+. Use createRelationalPostgresFocusDatabase() instead.'
+        );
+      }
+
       // Check if hardened RBAC schema exists without Migration 015
       const tableCheck = await client.query<{ tbl: string | null }>(
         `SELECT to_regclass('public.focus_runtime_state')::text AS tbl`
       );
       if (tableCheck.rows[0]?.tbl) {
-        const tablePriv = await client.query<{ can_sel: boolean; can_ins: boolean; can_upd: boolean }>(
+        const tablePriv = await client.query<{
+          can_sel: boolean;
+          can_ins: boolean;
+          can_upd: boolean;
+          rls_forced?: boolean;
+        }>(
           `SELECT
              has_table_privilege(current_user, 'public.focus_runtime_state', 'SELECT') AS can_sel,
              has_table_privilege(current_user, 'public.focus_runtime_state', 'INSERT') AS can_ins,
-             has_table_privilege(current_user, 'public.focus_runtime_state', 'UPDATE') AS can_upd`
+             has_table_privilege(current_user, 'public.focus_runtime_state', 'UPDATE') AS can_upd,
+             COALESCE((
+               SELECT c.relforcerowsecurity
+               FROM pg_class c
+               JOIN pg_namespace n ON n.oid = c.relnamespace
+               WHERE n.nspname = 'public' AND c.relname = 'focus_runtime_state'
+             ), FALSE) AS rls_forced`
         );
+        if (tablePriv.rows[0]?.rls_forced) {
+          throw new Error(
+            'Legacy table public.focus_runtime_state is locked by FORCE ROW LEVEL SECURITY. Use createRelationalPostgresFocusDatabase() (Migration 016+) instead.'
+          );
+        }
         if (!tablePriv.rows[0]?.can_sel || !tablePriv.rows[0]?.can_ins || !tablePriv.rows[0]?.can_upd) {
           throw new Error(
             'PostgreSQL schema requires Migration 015 (`runtime_app_state_load` / `runtime_app_state_save`). Run `node scripts/db/migrate.mjs` before starting in production.'

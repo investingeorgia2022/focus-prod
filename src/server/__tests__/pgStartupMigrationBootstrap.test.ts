@@ -104,11 +104,12 @@ describe('Startup PostgreSQL migration bootstrap & relational ping() guards', ()
         if (sql.includes('FROM public.schema_migrations')) {
           throw makePgError('permission denied for table schema_migrations', '42501');
         }
-        if (sql.includes('auth_init_session_context') && sql.includes('has_018')) {
+        if (sql.includes('auth_get_runtime_policy') && sql.includes('has_018')) {
           return {
             rows: [
               {
                 has_ctx: true,
+                has_016: true,
                 load_exec: false,
                 save_exec: false,
                 has_017: true,
@@ -394,5 +395,135 @@ describe('Startup PostgreSQL migration bootstrap & relational ping() guards', ()
     assert.doesNotMatch(guardBlock, /\b(DROP|TRUNCATE|DELETE|UPDATE|INSERT)\b/i);
     assert.match(sql, /SET LOCAL ROLE focus_migrator;/);
     assert.match(sql, /pg_advisory_xact_lock/);
+  });
+
+  it('12. ping() verifies Migration 016–018 via pg_catalog when FORCE RLS filters schema_migrations to 0 rows, and fails closed if auth_get_runtime_policy is missing', async () => {
+    const rlsFilteredPool: PostgresPoolLike = {
+      connect: async () => {
+        throw new Error('not used');
+      },
+      query: async (sql: string) => {
+        if (sql.includes("to_regclass('public.schema_migrations')")) {
+          return { rows: [{ has_public_usage: true, has_table: true }], rowCount: 1 } as never;
+        }
+        if (sql.includes('FROM public.schema_migrations')) {
+          // Simulates non-focus_migrator role with SELECT privilege hitting FORCE RLS: 0 rows, no 42501
+          return { rows: [], rowCount: 0 } as never;
+        }
+        if (sql.includes('auth_get_runtime_policy') && sql.includes('has_018')) {
+          return {
+            rows: [
+              {
+                has_ctx: true,
+                has_016: true,
+                load_exec: false,
+                save_exec: false,
+                has_017: true,
+                has_018: true,
+              },
+            ],
+            rowCount: 1,
+          } as never;
+        }
+        throw new Error(`Unexpected SQL: ${sql}`);
+      },
+      end: async () => undefined,
+    };
+
+    const ctx = await PgRelationalContext.connect({
+      connectionString: 'postgresql://render_owner:pw@127.0.0.1:5432/vanta_prod',
+      pool: rlsFilteredPool,
+    });
+    const health = await ctx.ping();
+    assert.equal(health.ok, true);
+    assert.equal(health.migrationVersion, 18);
+    assert.equal(health.jsonbRuntimeDecommissioned, true);
+
+    const pre016Pool: PostgresPoolLike = {
+      connect: async () => {
+        throw new Error('not used');
+      },
+      query: async (sql: string) => {
+        if (sql.includes("to_regclass('public.schema_migrations')")) {
+          return { rows: [{ has_public_usage: true, has_table: true }], rowCount: 1 } as never;
+        }
+        if (sql.includes('FROM public.schema_migrations')) {
+          return { rows: [], rowCount: 0 } as never;
+        }
+        if (sql.includes('auth_get_runtime_policy') && sql.includes('has_018')) {
+          // Migration 007 auth_init_session_context exists, but Migration 016 auth_get_runtime_policy does NOT
+          return {
+            rows: [
+              {
+                has_ctx: true,
+                has_016: false,
+                load_exec: false,
+                save_exec: false,
+                has_017: false,
+                has_018: false,
+              },
+            ],
+            rowCount: 1,
+          } as never;
+        }
+        throw new Error(`Unexpected SQL: ${sql}`);
+      },
+      end: async () => undefined,
+    };
+
+    const pre016Ctx = await PgRelationalContext.connect({
+      connectionString: 'postgresql://render_owner:pw@127.0.0.1:5432/vanta_prod',
+      pool: pre016Pool,
+    });
+    const pre016Health = await pre016Ctx.ping();
+    assert.equal(pre016Health.ok, false);
+    assert.equal(pre016Health.migrationVersion, 0);
+    assert.equal(pre016Health.jsonbRuntimeDecommissioned, false);
+  });
+
+  it('13. Legacy createPostgresFocusDatabase refuses DML on focus_runtime_state once Migration 016+ is installed', async () => {
+    const { createPostgresFocusDatabase } = await import('../pgPersistentStore.ts');
+    const executed: string[] = [];
+    const pool: PostgresPoolLike = {
+      connect: async () => ({
+        release: () => {},
+        query: async (sql: string) => {
+          executed.push(sql);
+          if (sql.includes('has_016_relational')) {
+            return {
+              rows: [
+                {
+                  load_fn: 'public.runtime_app_state_load(text)',
+                  save_fn: 'public.runtime_app_state_save(text,bigint,jsonb)',
+                  has_016_relational: true,
+                },
+              ],
+              rowCount: 1,
+            } as never;
+          }
+          if (sql.includes('has_function_privilege')) {
+            return { rows: [{ can_load: false, can_save: false }], rowCount: 1 } as never;
+          }
+          throw new Error(`Unexpected legacy focus_runtime_state SQL: ${sql}`);
+        },
+      }),
+      query: async () => ({ rows: [], rowCount: 0 } as never),
+      end: async () => undefined,
+    };
+
+    await assert.rejects(
+      () =>
+        createPostgresFocusDatabase({
+          connectionString: 'postgresql://render_owner:pw@127.0.0.1:5432/vanta_prod',
+          poolFactory: () => pool,
+          createInitialState: () => ({ ok: true }),
+        }),
+      /decommissioned by Migration 016\+/
+    );
+    assert.equal(
+      executed.some((q) => /\b(CREATE TABLE|INSERT INTO|UPDATE)\b[\s\S]*focus_runtime_state/i.test(q)),
+      false,
+      'Must never attempt CREATE/INSERT/UPDATE on deprecated focus_runtime_state after Migration 016'
+    );
   });
 });

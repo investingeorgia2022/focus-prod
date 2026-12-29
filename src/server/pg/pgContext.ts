@@ -338,6 +338,11 @@ export class PgRelationalContext {
              JOIN pg_namespace n ON n.oid = p.pronamespace
              WHERE n.nspname = 'public' AND p.proname = 'auth_init_session_context'
            ) AS has_ctx,
+           EXISTS (
+             SELECT 1 FROM pg_proc p
+             JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE n.nspname = 'public' AND p.proname = 'auth_get_runtime_policy'
+           ) AS has_016,
            COALESCE(
              CASE
                WHEN to_regprocedure('public.runtime_app_state_load(text)') IS NOT NULL
@@ -363,13 +368,14 @@ export class PgRelationalContext {
       const cap = capRes.rows[0] as
         | {
             has_ctx?: boolean;
+            has_016?: boolean;
             load_exec?: boolean;
             save_exec?: boolean;
             has_017?: boolean;
             has_018?: boolean;
           }
         | undefined;
-      const decommissioned = Boolean(cap?.has_ctx && !cap.load_exec && !cap.save_exec);
+      const decommissioned = Boolean(cap?.has_ctx && cap?.has_016 && !cap.load_exec && !cap.save_exec);
       const derivedVersion = decommissioned
         ? cap?.has_018
           ? 18
@@ -388,7 +394,7 @@ export class PgRelationalContext {
           revision: 0,
           migrationVersion: 0,
           error:
-            'Stage 2B.9 relational migration 016+ is not verified under least-privilege runtime role (missing auth_init_session_context or legacy JSONB RPC execute privileges remain).',
+            'Stage 2B.9 relational migration 016+ is not verified under least-privilege runtime role (missing auth_init_session_context / auth_get_runtime_policy or legacy JSONB RPC execute privileges remain).',
         };
       }
       return {
@@ -438,8 +444,14 @@ export class PgRelationalContext {
           'SELECT version, name FROM public.schema_migrations ORDER BY version DESC LIMIT 1'
         );
         const topRow = migRes.rows[0] as { version?: number; name?: string } | undefined;
-        migrationVersion = Number(topRow?.version ?? 0);
-        migrationName = typeof topRow?.name === 'string' ? topRow.name : undefined;
+        if (!topRow) {
+          // Under Migration 007's FORCE ROW LEVEL SECURITY, any non-`focus_migrator` role
+          // that holds SELECT on `public.schema_migrations` silently receives 0 rows
+          // instead of SQLSTATE 42501. Verify Migration 016+ safely via pg_catalog.
+          return await probeLeastPrivilegeCatalog();
+        }
+        migrationVersion = Number(topRow.version ?? 0);
+        migrationName = typeof topRow.name === 'string' ? topRow.name : undefined;
       } catch (migErr) {
         const sqlState =
           migErr && typeof migErr === 'object' && 'code' in migErr
@@ -465,6 +477,11 @@ export class PgRelationalContext {
                JOIN pg_namespace n ON n.oid = p.pronamespace
                WHERE n.nspname = 'public' AND p.proname = 'auth_init_session_context'
              ) AS has_ctx,
+             EXISTS (
+               SELECT 1 FROM pg_proc p
+               JOIN pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'public' AND p.proname = 'auth_get_runtime_policy'
+             ) AS has_016,
              COALESCE(
                CASE
                  WHEN to_regprocedure('public.runtime_app_state_load(text)') IS NOT NULL
@@ -483,11 +500,15 @@ export class PgRelationalContext {
              ) AS save_exec`
         );
         const cap = capRes.rows[0] as
-          | { has_ctx?: boolean; load_exec?: boolean; save_exec?: boolean }
+          | { has_ctx?: boolean; has_016?: boolean; load_exec?: boolean; save_exec?: boolean }
           | undefined;
         if (cap) {
           jsonbRuntimeDecommissioned = Boolean(
-            migrationVersion >= 16 && cap.has_ctx && !cap.load_exec && !cap.save_exec
+            migrationVersion >= 16 &&
+              cap.has_ctx &&
+              cap.has_016 !== false &&
+              !cap.load_exec &&
+              !cap.save_exec
           );
         }
       } catch {
