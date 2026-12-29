@@ -422,7 +422,11 @@ export class PgRelationalContext {
       const capRes = await this.pool.query(
         `SELECT
            CURRENT_USER AS current_role_name,
+           SESSION_USER AS session_role_name,
            pg_has_role(current_user, 'focus_app_runtime', 'MEMBER') AS is_app_runtime_member,
+           pg_has_role(current_user, 'focus_app_runtime', 'USAGE') AS has_app_runtime_usage,
+           COALESCE((SELECT r.rolinherit FROM pg_roles r WHERE r.rolname = current_user), FALSE) AS role_inherit,
+           has_schema_privilege(current_user, 'public', 'USAGE') AS has_public_usage,
            EXISTS (
              SELECT 1 FROM pg_proc p
              JOIN pg_namespace n ON n.oid = p.pronamespace
@@ -459,6 +463,30 @@ export class PgRelationalContext {
            ) AS plans_exec,
            COALESCE(
              CASE
+               WHEN to_regprocedure('public.auth_init_session_context(text)') IS NOT NULL
+               THEN has_function_privilege('focus_app_runtime', 'public.auth_init_session_context(text)', 'EXECUTE')
+               ELSE FALSE
+             END,
+             FALSE
+           ) AS runtime_role_ctx_exec,
+           COALESCE(
+             CASE
+               WHEN to_regprocedure('public.auth_get_runtime_policy()') IS NOT NULL
+               THEN has_function_privilege('focus_app_runtime', 'public.auth_get_runtime_policy()', 'EXECUTE')
+               ELSE FALSE
+             END,
+             FALSE
+           ) AS runtime_role_policy_exec,
+           COALESCE(
+             CASE
+               WHEN to_regprocedure('public.public_get_bootstrap_plans()') IS NOT NULL
+               THEN has_function_privilege('focus_app_runtime', 'public.public_get_bootstrap_plans()', 'EXECUTE')
+               ELSE FALSE
+             END,
+             FALSE
+           ) AS runtime_role_plans_exec,
+           COALESCE(
+             CASE
                WHEN to_regprocedure('public.runtime_app_state_load(text)') IS NOT NULL
                THEN has_function_privilege(current_user, 'public.runtime_app_state_load(text)', 'EXECUTE')
                ELSE FALSE
@@ -482,12 +510,19 @@ export class PgRelationalContext {
       const cap = capRes.rows[0] as
         | {
             current_role_name?: string;
+            session_role_name?: string;
             is_app_runtime_member?: boolean;
+            has_app_runtime_usage?: boolean;
+            role_inherit?: boolean;
+            has_public_usage?: boolean;
             has_ctx?: boolean;
             has_016?: boolean;
             ctx_exec?: boolean;
             policy_exec?: boolean;
             plans_exec?: boolean;
+            runtime_role_ctx_exec?: boolean;
+            runtime_role_policy_exec?: boolean;
+            runtime_role_plans_exec?: boolean;
             load_exec?: boolean;
             save_exec?: boolean;
             has_017?: boolean;
@@ -520,19 +555,53 @@ export class PgRelationalContext {
         typeof cap?.current_role_name === 'string' && cap.current_role_name.trim()
           ? cap.current_role_name.trim()
           : 'unknown';
+      const sessionLabel =
+        typeof cap?.session_role_name === 'string' && cap.session_role_name.trim()
+          ? cap.session_role_name.trim()
+          : roleLabel;
       const missingExec: string[] = [];
       if (cap?.ctx_exec === false) missingExec.push('public.auth_init_session_context(text)');
       if (cap?.policy_exec === false) missingExec.push('public.auth_get_runtime_policy()');
       if (cap?.plans_exec === false) missingExec.push('public.public_get_bootstrap_plans()');
-      if (cap?.is_app_runtime_member === false || missingExec.length > 0) {
+      const missingRuntimeRoleExec: string[] = [];
+      if (cap?.runtime_role_ctx_exec === false) missingRuntimeRoleExec.push('public.auth_init_session_context(text)');
+      if (cap?.runtime_role_policy_exec === false) missingRuntimeRoleExec.push('public.auth_get_runtime_policy()');
+      if (cap?.runtime_role_plans_exec === false) missingRuntimeRoleExec.push('public.public_get_bootstrap_plans()');
+
+      const lacksEffectiveMembership =
+        cap?.is_app_runtime_member === false || cap?.has_app_runtime_usage === false;
+
+      if (lacksEffectiveMembership || missingExec.length > 0) {
+        const diagSummary = `current_user="${roleLabel}", session_user="${sessionLabel}", focus_app_runtime={MEMBER:${String(
+          cap?.is_app_runtime_member ?? 'unknown'
+        )}, USAGE:${String(cap?.has_app_runtime_usage ?? 'unknown')}}, rolinherit=${String(
+          cap?.role_inherit ?? 'unknown'
+        )}, public_usage=${String(cap?.has_public_usage ?? 'unknown')}`;
         const parts: string[] = [];
         if (cap?.is_app_runtime_member === false) {
           parts.push(
             `DATABASE_URL is connected as "${roleLabel}", which is not a member of focus_app_runtime (configure DATABASE_URL to use focus_app_service, not the database owner role)`
           );
+        } else if (cap?.has_app_runtime_usage === false) {
+          if (roleLabel !== 'focus_app_service') {
+            parts.push(
+              `DATABASE_URL is connected as "${roleLabel}" instead of "focus_app_service" (under PostgreSQL 16–18, a CREATEROLE owner shows MEMBER=true via ADMIN OPTION while USAGE=false and does NOT inherit focus_app_runtime privileges)`
+            );
+          } else {
+            parts.push(
+              `role "focus_app_service" is a MEMBER of focus_app_runtime but lacks USAGE/INHERIT privilege (re-run scripts/db/bootstrap_roles.sql as the database owner to apply LOGIN INHERIT and GRANT focus_app_runtime TO focus_app_service WITH INHERIT TRUE, SET TRUE)`
+            );
+          }
         }
         if (missingExec.length > 0) {
-          parts.push(`missing EXECUTE privilege on ${missingExec.join(', ')}`);
+          parts.push(`missing EXECUTE privilege for "${roleLabel}" on ${missingExec.join(', ')}`);
+        }
+        if (missingRuntimeRoleExec.length > 0) {
+          parts.push(
+            `focus_app_runtime itself is missing EXECUTE on ${missingRuntimeRoleExec.join(', ')}`
+          );
+        } else if (cap?.runtime_role_ctx_exec === true && cap?.runtime_role_policy_exec === true && cap?.runtime_role_plans_exec === true) {
+          parts.push('focus_app_runtime holds all 3 EXECUTE grants (so this is a connection role or INHERIT membership issue, not missing function ACLs)');
         }
         return {
           ok: false,
@@ -542,7 +611,7 @@ export class PgRelationalContext {
           latencyMs,
           revision: derivedVersion,
           migrationVersion: derivedVersion,
-          error: `PostgreSQL runtime role verification failed: ${parts.join('; ')}.`,
+          error: `PostgreSQL runtime role verification failed [${diagSummary}]: ${parts.join('; ')}.`,
         };
       }
       return {

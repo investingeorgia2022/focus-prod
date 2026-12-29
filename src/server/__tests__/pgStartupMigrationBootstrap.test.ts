@@ -109,12 +109,19 @@ describe('Startup PostgreSQL migration bootstrap & relational ping() guards', ()
             rows: [
               {
                 current_role_name: 'focus_app_service',
+                session_role_name: 'focus_app_service',
                 is_app_runtime_member: true,
+                has_app_runtime_usage: true,
+                role_inherit: true,
+                has_public_usage: true,
                 has_ctx: true,
                 has_016: true,
                 ctx_exec: true,
                 policy_exec: true,
                 plans_exec: true,
+                runtime_role_ctx_exec: true,
+                runtime_role_policy_exec: true,
+                runtime_role_plans_exec: true,
                 load_exec: false,
                 save_exec: false,
                 has_017: true,
@@ -420,12 +427,19 @@ describe('Startup PostgreSQL migration bootstrap & relational ping() guards', ()
             rows: [
               {
                 current_role_name: 'focus_app_service',
+                session_role_name: 'focus_app_service',
                 is_app_runtime_member: true,
+                has_app_runtime_usage: true,
+                role_inherit: true,
+                has_public_usage: true,
                 has_ctx: true,
                 has_016: true,
                 ctx_exec: true,
                 policy_exec: true,
                 plans_exec: true,
+                runtime_role_ctx_exec: true,
+                runtime_role_policy_exec: true,
+                runtime_role_plans_exec: true,
                 load_exec: false,
                 save_exec: false,
                 has_017: true,
@@ -592,12 +606,19 @@ describe('Startup PostgreSQL migration bootstrap & relational ping() guards', ()
             rows: [
               {
                 current_role_name: 'vanta_db_owner',
+                session_role_name: 'vanta_db_owner',
                 is_app_runtime_member: false,
+                has_app_runtime_usage: false,
+                role_inherit: true,
+                has_public_usage: true,
                 has_ctx: true,
                 has_016: true,
                 ctx_exec: false,
                 policy_exec: false,
                 plans_exec: false,
+                runtime_role_ctx_exec: true,
+                runtime_role_policy_exec: true,
+                runtime_role_plans_exec: true,
                 load_exec: false,
                 save_exec: false,
                 has_017: true,
@@ -683,12 +704,19 @@ describe('Startup PostgreSQL migration bootstrap & relational ping() guards', ()
             rows: [
               {
                 current_role_name: 'focus_app_service',
+                session_role_name: 'focus_app_service',
                 is_app_runtime_member: true,
+                has_app_runtime_usage: true,
+                role_inherit: true,
+                has_public_usage: true,
                 has_ctx: true,
                 has_016: true,
                 ctx_exec: true,
                 policy_exec: true,
                 plans_exec: true,
+                runtime_role_ctx_exec: true,
+                runtime_role_policy_exec: true,
+                runtime_role_plans_exec: true,
                 load_exec: false,
                 save_exec: false,
                 has_017: true,
@@ -760,5 +788,115 @@ describe('Startup PostgreSQL migration bootstrap & relational ping() guards', ()
       /decommissioned by Migration 016\+/
     );
     assert.equal(executed.length, 1, 'Must stop immediately after detecting Migration 016+');
+  });
+
+  it('18. ping() distinguishes PG 16–18 ADMIN-only MEMBER=true/USAGE=false owner role, NOINHERIT focus_app_service, and missing focus_app_runtime ACLs', async () => {
+    const makePool = (row: Record<string, unknown>): PostgresPoolLike => ({
+      connect: async () => {
+        throw new Error('not used');
+      },
+      query: async (sql: string) => {
+        if (sql.includes("to_regclass('public.schema_migrations')")) {
+          return { rows: [{ has_public_usage: true, has_table: true }], rowCount: 1 } as never;
+        }
+        if (sql.includes('FROM public.schema_migrations')) {
+          return { rows: [], rowCount: 0 } as never;
+        }
+        if (sql.includes('has_app_runtime_usage') && sql.includes('runtime_role_plans_exec')) {
+          return { rows: [row], rowCount: 1 } as never;
+        }
+        throw new Error(`Unexpected SQL: ${sql}`);
+      },
+      end: async () => undefined,
+    });
+
+    // 18a: Render PG 18 CREATEROLE owner (MEMBER=true via ADMIN OPTION, USAGE=false)
+    const ownerCtx = await PgRelationalContext.connect({
+      connectionString: 'postgresql://vanta_db_owner:pw@127.0.0.1:5432/vanta_prod',
+      pool: makePool({
+        current_role_name: 'vanta_db_owner',
+        session_role_name: 'vanta_db_owner',
+        is_app_runtime_member: true,
+        has_app_runtime_usage: false,
+        role_inherit: true,
+        has_public_usage: true,
+        has_ctx: true,
+        has_016: true,
+        ctx_exec: false,
+        policy_exec: false,
+        plans_exec: false,
+        runtime_role_ctx_exec: true,
+        runtime_role_policy_exec: true,
+        runtime_role_plans_exec: true,
+        load_exec: false,
+        save_exec: false,
+        has_017: true,
+        has_018: true,
+      }),
+    });
+    const ownerHealth = await ownerCtx.ping();
+    assert.equal(ownerHealth.ok, false);
+    assert.match(ownerHealth.error ?? '', /current_user="vanta_db_owner"/);
+    assert.match(ownerHealth.error ?? '', /MEMBER:true, USAGE:false/);
+    assert.match(ownerHealth.error ?? '', /instead of "focus_app_service"/);
+    assert.match(ownerHealth.error ?? '', /focus_app_runtime holds all 3 EXECUTE grants/);
+
+    // 18b: focus_app_service missing INHERIT/USAGE membership
+    const noInheritCtx = await PgRelationalContext.connect({
+      connectionString: 'postgresql://focus_app_service:pw@127.0.0.1:5432/vanta_prod',
+      pool: makePool({
+        current_role_name: 'focus_app_service',
+        session_role_name: 'focus_app_service',
+        is_app_runtime_member: true,
+        has_app_runtime_usage: false,
+        role_inherit: false,
+        has_public_usage: true,
+        has_ctx: true,
+        has_016: true,
+        ctx_exec: false,
+        policy_exec: false,
+        plans_exec: false,
+        runtime_role_ctx_exec: true,
+        runtime_role_policy_exec: true,
+        runtime_role_plans_exec: true,
+        load_exec: false,
+        save_exec: false,
+        has_017: true,
+        has_018: true,
+      }),
+    });
+    const noInheritHealth = await noInheritCtx.ping();
+    assert.equal(noInheritHealth.ok, false);
+    assert.match(noInheritHealth.error ?? '', /current_user="focus_app_service"/);
+    assert.match(noInheritHealth.error ?? '', /rolinherit=false/);
+    assert.match(noInheritHealth.error ?? '', /bootstrap_roles\.sql/);
+
+    // 18c: focus_app_runtime itself missing EXECUTE grants
+    const missingAclCtx = await PgRelationalContext.connect({
+      connectionString: 'postgresql://focus_app_service:pw@127.0.0.1:5432/vanta_prod',
+      pool: makePool({
+        current_role_name: 'focus_app_service',
+        session_role_name: 'focus_app_service',
+        is_app_runtime_member: true,
+        has_app_runtime_usage: true,
+        role_inherit: true,
+        has_public_usage: true,
+        has_ctx: true,
+        has_016: true,
+        ctx_exec: false,
+        policy_exec: false,
+        plans_exec: false,
+        runtime_role_ctx_exec: false,
+        runtime_role_policy_exec: false,
+        runtime_role_plans_exec: false,
+        load_exec: false,
+        save_exec: false,
+        has_017: true,
+        has_018: true,
+      }),
+    });
+    const missingAclHealth = await missingAclCtx.ping();
+    assert.equal(missingAclHealth.ok, false);
+    assert.match(missingAclHealth.error ?? '', /focus_app_runtime itself is missing EXECUTE/);
   });
 });
