@@ -472,7 +472,46 @@ COMMIT;
 }
 
 /**
- * Wraps a standard migration (`001`–`008`, `010`+) in a single atomic transaction
+ * Generates the fail-closed atomic wrapper for unmodified Migration 007
+ * WITHOUT modifying `migrations/007_security_roles_preauth_and_privacy.sql`
+ * (preserving its immutable SHA-256 checksum in `scripts/db/migrations.sha256`).
+ *
+ * Earlier deployments may have created legacy `public.focus_runtime_state`
+ * before Migration 007 ran (without RLS). This idempotently enables and forces
+ * Row-Level Security and revokes PUBLIC/runtime/definer grants on that table
+ * strictly when it already exists, preserving all rows for Migration 016's
+ * non-destructive forensic transition and decommission.
+ */
+export function buildMigration007AtomicSql(raw007Sql) {
+  const inner007Sql = stripOuterSqlTransactionBoundaries(
+    raw007Sql,
+    '007_security_roles_preauth_and_privacy.sql'
+  );
+
+  return `-- Atomic PostgreSQL 16 Wrapper for 007_security_roles_preauth_and_privacy.sql
+BEGIN;
+
+SELECT pg_advisory_xact_lock(hashtext('${MIGRATION_ADVISORY_LOCK_NS}')::BIGINT);
+SET LOCAL ROLE focus_migrator;
+
+-- Fail-closed RLS hardening for pre-existing legacy focus_runtime_state (no-op on fresh DBs).
+DO $$
+BEGIN
+  IF to_regclass('public.focus_runtime_state') IS NOT NULL THEN
+    ALTER TABLE public.focus_runtime_state ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE public.focus_runtime_state FORCE ROW LEVEL SECURITY;
+    REVOKE ALL ON TABLE public.focus_runtime_state FROM PUBLIC, focus_app_runtime, focus_webhook_runtime, focus_definer;
+  END IF;
+END $$;
+
+${inner007Sql}
+
+COMMIT;
+`;
+}
+
+/**
+ * Wraps a standard migration (`001`–`006`, `008`, `010`+) in a single atomic transaction
  * with `pg_advisory_xact_lock` and `SET LOCAL ROLE focus_migrator`.
  */
 export function buildStandardAtomicMigrationSql(rawSql, filename) {
@@ -501,6 +540,7 @@ export function discoverMigrationFiles(migrationsDir = DEFAULT_MIGRATIONS_DIR) {
       version,
       filename,
       fullPath: path.join(migrationsDir, filename),
+      requires007LegacyStateRlsGuard: version === 7,
       requires009TemporaryPolicyWrapper: version === 9,
     };
   });
@@ -523,6 +563,8 @@ export function buildMigrationExecutionPlan(migrationsDir = DEFAULT_MIGRATIONS_D
     const rawSql = fs.readFileSync(entry.fullPath, 'utf8');
     const executableSql = entry.requires009TemporaryPolicyWrapper
       ? buildMigration009AtomicSql(rawSql)
+      : entry.requires007LegacyStateRlsGuard
+      ? buildMigration007AtomicSql(rawSql)
       : buildStandardAtomicMigrationSql(rawSql, entry.filename);
 
     return {
@@ -631,7 +673,11 @@ export async function executeMigrationPlan({
 
       log(
         `[apply] Migration ${step.version} (${step.filename})${
-          step.requires009TemporaryPolicyWrapper ? ' [atomic _deploy_009_migrator wrapper]' : ''
+          step.requires009TemporaryPolicyWrapper
+            ? ' [atomic _deploy_009_migrator wrapper]'
+            : step.requires007LegacyStateRlsGuard
+            ? ' [atomic legacy focus_runtime_state RLS guard]'
+            : ''
         }...\n`
       );
       try {
@@ -698,6 +744,8 @@ async function main() {
       filename: m.filename,
       mode: m.requires009TemporaryPolicyWrapper
         ? 'atomic_temp_focus_migrator_policy_wrapper'
+        : m.requires007LegacyStateRlsGuard
+        ? 'atomic_legacy_state_rls_guard_wrapper'
         : 'atomic_standard_transaction',
       bytes: Buffer.byteLength(m.executableSql, 'utf8'),
     }));

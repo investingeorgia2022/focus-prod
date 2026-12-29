@@ -368,4 +368,31 @@ describe('Startup PostgreSQL migration bootstrap & relational ping() guards', ()
       skipped: [],
     });
   });
+
+  it('11. Migration 007 atomic wrapper hardens pre-existing focus_runtime_state with ENABLE/FORCE RLS and preserves data', async () => {
+    const migrateMod = await import('../../../scripts/db/migrate.mjs');
+    const plan = migrateMod.buildMigrationExecutionPlan(path.resolve(process.cwd(), 'migrations'));
+    assert.equal(plan.length, 18, 'Expected all 18 contiguous migrations (001–018)');
+
+    const m007 = plan.find((m: { version: number }) => m.version === 7);
+    assert.ok(m007, 'Migration 007 must be present');
+    assert.equal(m007.requires007LegacyStateRlsGuard, true);
+
+    const sql: string = m007.executableSql;
+    const guardIdx = sql.indexOf("IF to_regclass('public.focus_runtime_state') IS NOT NULL THEN");
+    const postCheckIdx = sql.indexOf("tables missing ENABLE/FORCE ROW LEVEL SECURITY");
+    assert.ok(guardIdx > 0, 'Pre-check guard for legacy focus_runtime_state must be present');
+    assert.ok(postCheckIdx > guardIdx, 'Guard must execute BEFORE Migration 007 post-migration RLS assertion');
+
+    const guardBlock = sql.slice(guardIdx, sql.indexOf('END $$;', guardIdx));
+    assert.match(guardBlock, /ALTER TABLE public\.focus_runtime_state ENABLE ROW LEVEL SECURITY;/);
+    assert.match(guardBlock, /ALTER TABLE public\.focus_runtime_state FORCE ROW LEVEL SECURITY;/);
+    assert.match(
+      guardBlock,
+      /REVOKE ALL ON TABLE public\.focus_runtime_state FROM PUBLIC, focus_app_runtime, focus_webhook_runtime, focus_definer;/
+    );
+    assert.doesNotMatch(guardBlock, /\b(DROP|TRUNCATE|DELETE|UPDATE|INSERT)\b/i);
+    assert.match(sql, /SET LOCAL ROLE focus_migrator;/);
+    assert.match(sql, /pg_advisory_xact_lock/);
+  });
 });
