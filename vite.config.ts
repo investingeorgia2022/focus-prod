@@ -47,7 +47,7 @@ export default defineConfig(() => {
           name: 'VANTA — Reward What Matters.',
           short_name: 'VANTA',
           description:
-            'VANTA is a premium B2B business performance, employee achievement, goals management, and rewards platform.',
+            'VANTA is a premium B2B business performance, employee achievement, goals management, and rewards platform. Reward What Matters.',
           theme_color: '#050505',
           background_color: '#050505',
           display: 'standalone',

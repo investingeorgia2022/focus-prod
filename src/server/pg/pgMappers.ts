@@ -140,6 +140,36 @@ export function toArr<T>(value: unknown, fallback: T[] = []): T[] {
   return fallback;
 }
 
+export function normalizeLegacyPlatformName(raw: unknown): string {
+  if (typeof raw !== 'string') return 'VANTA';
+  const trimmed = raw.trim();
+  if (!trimmed) return 'VANTA';
+  const lower = trimmed.toLowerCase();
+  if (lower === 'focus' || lower === 'focus rewards' || lower === 'focus platform') {
+    return 'VANTA';
+  }
+  return trimmed;
+}
+
+export function normalizeLegacyPlanName(raw: unknown, fallback = 'VANTA Growth'): string {
+  if (typeof raw !== 'string') return fallback;
+  const trimmed = raw.trim();
+  if (!trimmed) return fallback;
+  const matched = /^FOCUS\s+(Starter|Growth|Enterprise)$/i.exec(trimmed);
+  if (matched) {
+    return `VANTA ${matched[1]}`;
+  }
+  return trimmed;
+}
+
+export function normalizeLegacyOrgName(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (trimmed === 'FOCUS Platform Administration') return 'VANTA Platform Administration';
+  if (trimmed === 'Global FOCUS Governance') return 'Global VANTA Governance';
+  return trimmed;
+}
+
 export function rowToPlatformSettings(row: PgRow): PlatformSettingsRecord {
   return {
     schemaVersion: toNum(row.schema_version, 1),
@@ -150,7 +180,7 @@ export function rowToPlatformSettings(row: PgRow): PlatformSettingsRecord {
       typeof row.official_root_owner_identification_code === 'string'
         ? row.official_root_owner_identification_code
         : 'ioni2010',
-    platformName: typeof row.platform_name === 'string' ? row.platform_name : 'VANTA',
+    platformName: normalizeLegacyPlatformName(row.platform_name),
     supportEmail: typeof row.support_email === 'string' ? row.support_email : 'support@focusrewards.com',
     allowAdditionalSuperAdmins: row.allow_additional_super_admins !== false,
     requireStepUpForSensitiveActions: row.require_step_up_for_sensitive_actions !== false,
@@ -175,7 +205,7 @@ export function rowToPlatformSettings(row: PgRow): PlatformSettingsRecord {
 export function rowToPlatformPlan(row: PgRow): PlatformPlanConfigRecord {
   return {
     tier: row.tier as SubscriptionPlanTier,
-    name: String(row.name ?? ''),
+    name: normalizeLegacyPlanName(row.name, ''),
     monthlyPriceUsd: toNum(row.monthly_price_usd, 0),
     annualPriceUsd: toNumOpt(row.annual_price_usd),
     includedSeats: toNum(row.included_seats, 25),
@@ -194,7 +224,7 @@ export function rowToOrganization(row: PgRow): OrganizationRecord {
   const settings = toObj<Record<string, unknown>>(row.settings, {});
   return {
     id: String(row.id),
-    name: String(row.name),
+    name: normalizeLegacyOrgName(row.name),
     domain: row.domain === 'school' ? 'school' : 'work',
     ageGroupTier: (row.age_group_tier as OrganizationRecord['ageGroupTier']) ?? 'university_adult',
     tagline: typeof row.tagline === 'string' ? row.tagline : '',
@@ -207,7 +237,7 @@ export function rowToOrganization(row: PgRow): OrganizationRecord {
     adminEmail: typeof row.admin_email === 'string' ? row.admin_email : undefined,
     contactPhone: typeof row.contact_phone === 'string' ? row.contact_phone : undefined,
     brandAccent: typeof row.brand_accent === 'string' ? row.brand_accent : '#1E3A5F',
-    subscriptionPlan: typeof row.subscription_plan === 'string' ? row.subscription_plan : 'VANTA Growth',
+    subscriptionPlan: normalizeLegacyPlanName(row.subscription_plan, 'VANTA Growth'),
     subscriptionStatus: (row.subscription_status as OrganizationRecord['subscriptionStatus']) || 'active',
     seatLimit: toNum(row.seat_limit, 50),
     monthlyPriceEstimate: toNum(row.monthly_price_estimate, 0),
@@ -670,14 +700,14 @@ export function rowToSubscription(row: PgRow): TenantSubscriptionRecord {
   return {
     id: String(row.id),
     organizationId: String(row.organization_id),
-    organizationName: String(row.organization_name ?? ''),
+    organizationName: normalizeLegacyOrgName(row.organization_name),
     domain: (row.domain as 'school' | 'work') || 'work',
     adminUserId: typeof row.admin_user_id === 'string' ? row.admin_user_id : '',
     adminName: String(row.admin_name ?? ''),
     contactEmail: String(row.contact_email ?? ''),
     contactPhone: typeof row.contact_phone === 'string' ? row.contact_phone : '',
     planTier: row.plan_tier as SubscriptionPlanTier,
-    planName: String(row.plan_name ?? ''),
+    planName: normalizeLegacyPlanName(row.plan_name, ''),
     status: row.status as TenantSubscriptionRecord['status'],
     paymentStatus: row.payment_status as TenantSubscriptionRecord['paymentStatus'],
     billingCycle: (row.billing_cycle as SubscriptionBillingCycle) || 'monthly',
@@ -756,7 +786,7 @@ export function rowToSubscriptionContract(row: PgRow): SubscriptionContractRecor
     subscriptionId: String(row.subscription_id),
     organizationId: String(row.organization_id),
     version: toNum(row.version, 1),
-    planName: String(row.plan_name ?? ''),
+    planName: normalizeLegacyPlanName(row.plan_name, ''),
     billingCycle: (row.billing_cycle as SubscriptionBillingCycle) || 'monthly',
     priceMonthlyUsd: toNum(row.price_monthly_usd, 0),
     contractTotalUsd: toNum(row.contract_total_usd, 0),

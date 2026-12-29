@@ -33,6 +33,8 @@ import type { TransactionalEmailType } from '../emailService.ts';
 import type { AppDomain, AppRole, PlatformPlanConfigRecord } from '../types.ts';
 import type { PgRelationalContext } from './pgContext.ts';
 import {
+  normalizeLegacyOrgName,
+  normalizeLegacyPlanName,
   rowToOrganization,
   rowToPlatformPlan,
   rowToUser,
@@ -141,14 +143,14 @@ export class PgAuthRepository {
         id: String(r.organization_id),
         domain: (r.domain as AppDomain) || 'work',
         ageGroupTier: (typeof r.age_group_tier === 'string' ? r.age_group_tier : 'university_adult') as 'university_adult',
-        name: String(r.organization_name ?? ''),
+        name: normalizeLegacyOrgName(r.organization_name),
         tagline: typeof r.tagline === 'string' ? r.tagline : '',
         logoUrl: typeof r.logo_url === 'string' ? r.logo_url : undefined,
         customSubdomain: typeof r.custom_subdomain === 'string' ? r.custom_subdomain : undefined,
         currency: String(r.currency ?? 'USD'),
         timezone: String(r.timezone ?? 'Asia/Jerusalem'),
         brandAccent: typeof r.brand_accent === 'string' ? r.brand_accent : '#1E3A5F',
-        subscriptionPlan: typeof r.subscription_plan === 'string' ? r.subscription_plan : 'VANTA Growth',
+        subscriptionPlan: normalizeLegacyPlanName(r.subscription_plan, 'VANTA Growth'),
         matched: Boolean(r.matched),
       }));
 

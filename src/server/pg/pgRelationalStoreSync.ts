@@ -86,6 +86,7 @@ import {
   rowToOrgAccessCode,
   rowToOrganization,
   rowToPerformanceTarget,
+  normalizeLegacyPlatformName,
   rowToPlatformPlan,
   rowToPlatformSettings,
   rowToRedemption,
@@ -170,7 +171,7 @@ export function policyRowToPlatformSettings(row?: Record<string, unknown>): Plat
       typeof row.official_root_owner_identification_code === 'string'
         ? row.official_root_owner_identification_code
         : OFFICIAL_ROOT_PLATFORM_OWNER_IDENTIFICATION_CODE,
-    platformName: typeof row.platform_name === 'string' ? row.platform_name : 'VANTA',
+    platformName: normalizeLegacyPlatformName(row.platform_name),
     supportEmail:
       typeof row.support_email === 'string' ? row.support_email : 'support@focusrewards.com',
     allowAdditionalSuperAdmins: row.allow_additional_super_admins !== false,
